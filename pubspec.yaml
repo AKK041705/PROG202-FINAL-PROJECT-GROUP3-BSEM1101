@@ -1,5 +1,5 @@
 name: salone_transport_hub
-description: Flutter prototype of the Salone Transport Hub (PROG 202 Assignment 2).
+description: Salone Transport Hub - PROG202 Final Group Project.
 publish_to: none
 version: 1.0.0+1
 
@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  supabase_flutter: ^2.18.3
 
 dev_dependencies:
   flutter_test:
@@ -16,7 +17,7 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.1
   flutter_lints: ^5.0.0
 
-# Creates the app icon for Android and iOS. Run: dart run flutter_launcher_icons
+# Creates the app icon for Android and iOS.
 flutter_launcher_icons:
   android: true
   ios: true
@@ -29,3 +30,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+
+dependency_overrides:
+  app_links: 6.4.1
