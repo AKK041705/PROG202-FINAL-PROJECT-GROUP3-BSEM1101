@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_preferences.dart';
 import 'core/app_router.dart';
 import 'core/app_routes.dart';
 import 'core/app_theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Supabase.initialize(
+    url: const String.fromEnvironment('SUPABASE_URL'),
+    anonKey: const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY'),
+  );
+
+  // Confirm that Supabase initialization completed.
+
   runApp(const SaloneTransportHubApp());
 }
 
@@ -14,7 +24,6 @@ class SaloneTransportHubApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Rebuilds the whole app with a new theme when Settings change.
     return ListenableBuilder(
       listenable: AppPreferences.instance,
       builder: (context, _) {
@@ -24,8 +33,6 @@ class SaloneTransportHubApp extends StatelessWidget {
           theme: AppTheme.build(),
           initialRoute: AppRoutes.splash,
           onGenerateRoute: AppRouter.generate,
-          // Keeps text readable on every phone: very large system font sizes are
-          // limited so layouts do not overflow.
           builder: (context, child) {
             return MediaQuery.withClampedTextScaling(
               minScaleFactor: 0.9,
