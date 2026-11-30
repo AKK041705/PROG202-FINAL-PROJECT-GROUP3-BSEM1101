@@ -20,7 +20,7 @@ enum RequestStatus {
   awaitingPassenger,
   confirmed,
   completed,
-  cancelled
+  cancelled,
 }
 
 extension RequestStatusText on RequestStatus {
@@ -40,9 +40,7 @@ extension RequestStatusText on RequestStatus {
   }
 
   bool get isActive =>
-      this == RequestStatus.pending ||
-      this == RequestStatus.awaitingPassenger ||
-      this == RequestStatus.confirmed;
+      this == RequestStatus.pending || this == RequestStatus.awaitingPassenger || this == RequestStatus.confirmed;
 }
 
 enum ReportStatus { pendingReview, underReview, closed }
@@ -141,6 +139,21 @@ class Tariff {
   }
 }
 
+/// A request endpoint is either a listed place or a custom name anchored to a
+/// nearby listed place for estimating the route.
+class RouteLocation {
+  const RouteLocation.listed(String place)
+      : name = place,
+        anchor = place,
+        isCustom = false;
+
+  const RouteLocation.custom({required this.name, required this.anchor}) : isCustom = true;
+
+  final String name;
+  final String anchor;
+  final bool isCustom;
+}
+
 /// The result of asking "what is the fare for this mode on this route?".
 class FareQuote {
   const FareQuote({
@@ -166,7 +179,7 @@ class FareQuote {
 
   bool get isAvailable => unavailableReason == null;
   bool get isNegotiated => isAvailable && amount == null;
-  bool get isSimulated => source == 'Simulated estimate';
+  bool get isSimulated => source.toLowerCase().contains('simulated estimate');
 }
 
 class TransportRequest {
@@ -242,8 +255,7 @@ class FareReport {
 }
 
 class AppNotification {
-  AppNotification({required this.to, required this.text, this.requestId})
-      : time = DateTime.now();
+  AppNotification({required this.to, required this.text, this.requestId}) : time = DateTime.now();
 
   final String to;
   final String text;

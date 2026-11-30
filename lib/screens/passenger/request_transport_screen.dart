@@ -35,8 +35,8 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
   final _formKey = GlobalKey<FormState>();
   final _noteController = TextEditingController();
 
-  String? _pickup;
-  String? _destination;
+  RouteLocation? _pickup;
+  RouteLocation? _destination;
   late String? _mode = widget.initialMode;
   int _people = 1;
   int _freeSeats = 0;
@@ -53,6 +53,24 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
   int get _capacity => FareService.seatCapacity[_mode] ?? 1;
   bool get _perSeat => _mode != null && FareService.isPerPassenger(_mode!);
 
+  FareQuote _quoteFor(
+    AppState state,
+    String mode,
+    RouteLocation pickup,
+    RouteLocation destination,
+  ) {
+    if (pickup.isCustom || destination.isCustom) {
+      return state.quoteWithCustomEndpoints(
+        mode,
+        pickup.anchor,
+        destination.anchor,
+        customPickup: pickup.isCustom,
+        customDestination: destination.isCustom,
+      );
+    }
+    return state.quote(mode, pickup.name, destination.name);
+  }
+
   void _onModeChanged(String? mode) {
     setState(() {
       _mode = mode;
@@ -64,29 +82,51 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
     final state = AppState.instance;
-    final quote = state.quote(_mode!, _pickup!, _destination!);
+    final quote = _quoteFor(state, _mode!, _pickup!, _destination!);
     if (!quote.isAvailable) {
-      showMessage(context, quote.unavailableReason ?? 'This option is not available', error: true);
+      showMessage(
+        context,
+        quote.unavailableReason ?? 'This option is not available',
+        error: true,
+      );
       return;
     }
     if (_scheduled) {
       if (_when == null) {
-        showMessage(context, 'Choose the date and time for your trip', error: true);
+        showMessage(
+          context,
+          'Choose the date and time for your trip',
+          error: true,
+        );
         return;
       }
       if (_when!.isBefore(DateTime.now().add(const Duration(minutes: 10)))) {
-        showMessage(context, 'Choose a time at least 10 minutes from now', error: true);
+        showMessage(
+          context,
+          'Choose a time at least 10 minutes from now',
+          error: true,
+        );
         return;
       }
     }
-    final total = FareService.requestTotal(quote, _mode!, _people, _perSeat ? _freeSeats : 0);
+    final total = FareService.requestTotal(
+      quote,
+      _mode!,
+      _people,
+      _perSeat ? _freeSeats : 0,
+    );
     final request = state.createRequest(
-      pickup: _pickup!,
-      destination: _destination!,
+      pickup: _pickup!.name,
+      destination: _destination!.name,
       mode: _mode!,
       people: _people,
       freeSeats: _perSeat ? _freeSeats : 0,
-      fareText: FareService.requestFareText(quote, _mode!, _people, _perSeat ? _freeSeats : 0),
+      fareText: FareService.requestFareText(
+        quote,
+        _mode!,
+        _people,
+        _perSeat ? _freeSeats : 0,
+      ),
       note: _noteController.text.trim(),
       payCurrency: _payCurrency,
       payAmount: total == null ? null : CurrencyService.amountIn(total, _payCurrency),
@@ -94,14 +134,21 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
     );
     showMessage(context, 'Request ${request.id} sent. Waiting for a driver.');
     // Replace this form with the details screen of the new request.
-    Navigator.pushReplacementNamed(context, AppRoutes.requestDetails, arguments: request.id);
+    Navigator.pushReplacementNamed(
+      context,
+      AppRoutes.requestDetails,
+      arguments: request.id,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final state = AppState.instance;
-    final ready = _pickup != null && _destination != null && _pickup != _destination && _mode != null;
-    final quote = ready ? state.quote(_mode!, _pickup!, _destination!) : null;
+    final sameLocation = _pickup != null &&
+        _destination != null &&
+        _pickup!.name.trim().toLowerCase() == _destination!.name.trim().toLowerCase();
+    final ready = _pickup != null && _destination != null && !sameLocation && _mode != null;
+    final quote = ready ? _quoteFor(state, _mode!, _pickup!, _destination!) : null;
     final driverType = _mode == null ? null : FareService.driverTypeFor(_mode!);
     final drivers = driverType == null ? 0 : state.countVerifiedDrivers(driverType);
 
@@ -115,14 +162,14 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                PlacePickerField(
+                RouteLocationPickerField(
                   label: 'Pickup',
                   value: _pickup,
                   icon: Icons.trip_origin,
                   onChanged: (v) => setState(() => _pickup = v),
                 ),
                 const SizedBox(height: 14),
-                PlacePickerField(
+                RouteLocationPickerField(
                   label: 'Destination',
                   value: _destination,
                   icon: Icons.flag_outlined,
@@ -137,7 +184,7 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
                   onChanged: _onModeChanged,
                   validator: (v) => v == null ? 'Choose a transportation type' : null,
                 ),
-                if (_pickup != null && _pickup == _destination) ...[
+                if (sameLocation) ...[
                   const SizedBox(height: 12),
                   NoteBox(
                     text: 'Pickup and destination cannot be the same place.',
@@ -156,7 +203,9 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
                     max: _capacity,
                     onChanged: (v) => setState(() {
                       _people = v;
-                      if (_freeSeats > _capacity - _people) _freeSeats = _capacity - _people;
+                      if (_freeSeats > _capacity - _people) {
+                        _freeSeats = _capacity - _people;
+                      }
                     }),
                   ),
                   const SizedBox(height: 12),
@@ -171,7 +220,9 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
                       onChanged: (v) => setState(() => _freeSeats = v),
                     )
                   else if (!_perSeat)
-                    const NoteBox(text: 'This is a private trip. The whole vehicle is yours for one fare.'),
+                    const NoteBox(
+                      text: 'This is a private trip. The whole vehicle is yours for one fare.',
+                    ),
                 ],
                 const SectionTitle('When do you need it?'),
                 Row(
@@ -221,16 +272,29 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
                   controller: _noteController,
                   maxLines: 2,
                   textInputAction: TextInputAction.done,
-                  decoration: appInputDecoration('Note for the driver (optional)', Icons.sticky_note_2_outlined),
+                  decoration: appInputDecoration(
+                    'Note for the driver (optional)',
+                    Icons.sticky_note_2_outlined,
+                  ),
                 ),
                 if (quote != null) ...[
                   const SectionTitle('Estimated fare'),
                   _EstimateCard(
                     mode: _mode!,
                     quote: quote,
-                    text: FareService.requestFareText(quote, _mode!, _people, _perSeat ? _freeSeats : 0),
+                    text: FareService.requestFareText(
+                      quote,
+                      _mode!,
+                      _people,
+                      _perSeat ? _freeSeats : 0,
+                    ),
                     other: CurrencyService.secondary(
-                      FareService.requestTotal(quote, _mode!, _people, _perSeat ? _freeSeats : 0),
+                      FareService.requestTotal(
+                        quote,
+                        _mode!,
+                        _people,
+                        _perSeat ? _freeSeats : 0,
+                      ),
                       AppPreferences.instance.currency,
                     ),
                   ),
@@ -241,13 +305,22 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
                       label: 'Pay in',
                       icon: Icons.payments_outlined,
                       value: CurrencyService.label(_payCurrency),
-                      items: [for (final c in CurrencyService.acceptedPayments) CurrencyService.label(c)],
-                      onChanged: (v) => setState(() => _payCurrency = (v ?? 'NLe').split(' ').first),
+                      items: [
+                        for (final c in CurrencyService.acceptedPayments) CurrencyService.label(c),
+                      ],
+                      onChanged: (v) => setState(
+                        () => _payCurrency = (v ?? 'NLe').split(' ').first,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     _PaymentCard(
                       currency: _payCurrency,
-                      total: FareService.requestTotal(quote, _mode!, _people, _perSeat ? _freeSeats : 0),
+                      total: FareService.requestTotal(
+                        quote,
+                        _mode!,
+                        _people,
+                        _perSeat ? _freeSeats : 0,
+                      ),
                     ),
                     const SizedBox(height: 10),
                   ],
@@ -291,7 +364,9 @@ class _PaymentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (total == null) {
-      return const NoteBox(text: 'This fare is agreed with the driver, so no amount can be shown yet.');
+      return const NoteBox(
+        text: 'This fare is agreed with the driver, so no amount can be shown yet.',
+      );
     }
     final amount = CurrencyService.amountIn(total!, currency);
     return AppCard(
@@ -308,11 +383,16 @@ class _PaymentCard extends StatelessWidget {
             currency == 'NLe'
                 ? 'Paid in leones.'
                 : 'Recorded in ${CurrencyService.shortName(currency)} ($currency) and not converted to leones by the app. Indicative rate: 1 $currency = NLe ${CurrencyService.rateFor(currency).toStringAsFixed(2)}.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.35),
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+              height: 1.35,
+            ),
           ),
           const SizedBox(height: 10),
           NoteBox(
-            text: 'Prices are set in leones (NLe). This prototype takes no real payment. Accepting foreign currency in Sierra Leone must follow Bank of Sierra Leone rules.',
+            text:
+                'Prices are set in leones (NLe). This prototype takes no real payment. Accepting foreign currency in Sierra Leone must follow Bank of Sierra Leone rules.',
             icon: Icons.gavel,
             color: AppColors.amber,
             background: AppColors.amberTint,
@@ -324,7 +404,12 @@ class _PaymentCard extends StatelessWidget {
 }
 
 class _EstimateCard extends StatelessWidget {
-  const _EstimateCard({required this.mode, required this.quote, required this.text, this.other});
+  const _EstimateCard({
+    required this.mode,
+    required this.quote,
+    required this.text,
+    this.other,
+  });
 
   final String mode;
   final FareQuote quote;
@@ -345,17 +430,28 @@ class _EstimateCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(text, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(
+            text,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
           if (other != null) ...[
             const SizedBox(height: 4),
-            Text('Total $other', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+            Text(
+              'Total $other',
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
           const SizedBox(height: 8),
           SourceTag(quote.source),
           if (quote.isSimulated) ...[
             const SizedBox(height: 8),
             Text(
-              'This is a simulated estimate, not an official fare.',
+              quote.source == 'Approximate simulated estimate'
+                  ? 'Approximate simulated estimate, not an official fare. The 3 km allowance per custom place is a simple approximation, not a live map or road-distance calculation.'
+                  : 'This is a simulated estimate, not an official fare.',
               style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
           ],

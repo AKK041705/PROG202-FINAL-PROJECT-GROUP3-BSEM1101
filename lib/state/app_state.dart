@@ -28,7 +28,12 @@ class AppState extends ChangeNotifier {
 
   void _seedUsers() {
     AppUser driver(
-        String user, String name, String type, String vehicle, String plate) {
+      String user,
+      String name,
+      String type,
+      String vehicle,
+      String plate,
+    ) {
       return AppUser(
         username: user,
         password: '1234',
@@ -53,8 +58,13 @@ class AppState extends ChangeNotifier {
       driver('kekeh1', 'Sample Rider B', 'Kekeh', 'Tricycle', 'SL-DEMO-02'),
       driver('taxi1', 'Sample Driver C', 'Taxi', 'Saloon car', 'SL-DEMO-03'),
       driver('taxi2', 'Sample Driver D', 'Taxi', 'Saloon car', 'SL-DEMO-04'),
-      driver('van1', 'Sample Driver E', 'Private vehicle', 'Minivan',
-          'SL-DEMO-05'),
+      driver(
+        'van1',
+        'Sample Driver E',
+        'Private vehicle',
+        'Minivan',
+        'SL-DEMO-05',
+      ),
       driver('poda1', 'Sample Driver F', 'Poda-poda', 'Minibus', 'SL-DEMO-06'),
       driver('bus1', 'Sample Driver G', 'Bus', 'Coach', 'SL-DEMO-07'),
     ]);
@@ -119,8 +129,7 @@ class AppState extends ChangeNotifier {
         freeSeats: freeSeats,
         fareText: FareService.requestFareText(q, mode, people, freeSeats),
         payCurrency: payCurrency,
-        payAmount:
-            total == null ? null : CurrencyService.amountIn(total, payCurrency),
+        payAmount: total == null ? null : CurrencyService.amountIn(total, payCurrency),
         payRate: CurrencyService.rateFor(payCurrency),
       );
       request.status = status;
@@ -184,13 +193,15 @@ class AppState extends ChangeNotifier {
     );
 
     // Past trips with reviews, so driver profiles have something to show.
-    reviews.add(Review(
-      requestId: paidTrip.id,
-      driver: 'poda1',
-      passenger: 'amina',
-      rating: 5,
-      comment: 'Smooth ride and a fair fare.',
-    ));
+    reviews.add(
+      Review(
+        requestId: paidTrip.id,
+        driver: 'poda1',
+        passenger: 'amina',
+        rating: 5,
+        comment: 'Smooth ride and a fair fare.',
+      ),
+    );
 
     TransportRequest past(
       String passenger,
@@ -214,13 +225,15 @@ class AppState extends ChangeNotifier {
         payCurrency: payCurrency,
       );
 
-      reviews.add(Review(
-        requestId: trip.id,
-        driver: driver,
-        passenger: passenger,
-        rating: rating,
-        comment: comment,
-      ));
+      reviews.add(
+        Review(
+          requestId: trip.id,
+          driver: driver,
+          passenger: passenger,
+          rating: rating,
+          comment: comment,
+        ),
+      );
 
       return trip;
     }
@@ -285,18 +298,26 @@ class AppState extends ChangeNotifier {
     final tomorrow = DateTime.now().add(const Duration(days: 1));
     final busQuote = quote('Bus', 'Freetown', 'Makeni');
 
-    requests.add(TransportRequest(
-      id: 'REQ-${requests.length + 1}',
-      passenger: 'amina',
-      pickup: 'Freetown',
-      destination: 'Makeni',
-      mode: 'Bus',
-      people: 2,
-      freeSeats: 0,
-      fareText: FareService.requestFareText(busQuote, 'Bus', 2, 0),
-      payAmount: FareService.requestTotal(busQuote, 'Bus', 2, 0),
-      scheduledAt: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 7, 0),
-    ));
+    requests.add(
+      TransportRequest(
+        id: 'REQ-${requests.length + 1}',
+        passenger: 'amina',
+        pickup: 'Freetown',
+        destination: 'Makeni',
+        mode: 'Bus',
+        people: 2,
+        freeSeats: 0,
+        fareText: FareService.requestFareText(busQuote, 'Bus', 2, 0),
+        payAmount: FareService.requestTotal(busQuote, 'Bus', 2, 0),
+        scheduledAt: DateTime(
+          tomorrow.year,
+          tomorrow.month,
+          tomorrow.day,
+          7,
+          0,
+        ),
+      ),
+    );
 
     // Completed demo trips get a completion time (some days ago).
     var daysAgo = 1;
@@ -329,18 +350,23 @@ class AppState extends ChangeNotifier {
     );
 
     second.status = ReportStatus.closed;
-    second.response =
-        'Checked against the current fare list. Thank you for reporting.';
+    second.response = 'Checked against the current fare list. Thank you for reporting.';
 
     reports.addAll([first, second]);
 
     notify(
-        'admin', 'New fare issue report RPT-1 (Lumley -> Wilberforce, Okada).');
-    notify('admin',
-        'New driver registered: Sample Rider H (kekeh2). Verification needed.');
+      'admin',
+      'New fare issue report RPT-1 (Lumley -> Wilberforce, Okada).',
+    );
+    notify(
+      'admin',
+      'New driver registered: Sample Rider H (kekeh2). Verification needed.',
+    );
     notify('amina', 'REQ-3: your trip was marked as completed.');
-    notify('mohamed',
-        'REQ-4: Sample Driver C accepted your request. Open it to accept or reject this driver.');
+    notify(
+      'mohamed',
+      'REQ-4: Sample Driver C accepted your request. Open it to accept or reject this driver.',
+    );
     notify('mohamed', 'Report RPT-2 is now: Closed. ${second.response}');
     notify('kekeh1', 'REQ-1: the passenger accepted you. Trip confirmed.');
   }
@@ -354,8 +380,7 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  bool usernameTaken(String username) =>
-      findUser(username.trim().toLowerCase()) != null;
+  bool usernameTaken(String username) => findUser(username.trim().toLowerCase()) != null;
 
   /// Returns the user when the details are right, otherwise null.
   /// Why the last login failed (shown on the login screen).
@@ -367,8 +392,7 @@ class AppState extends ChangeNotifier {
 
     if (user != null && user.password == password) {
       if (user.suspended) {
-        loginError =
-            'This account is suspended. Reason: ${user.suspendReason}. Contact the administrator.';
+        loginError = 'This account is suspended. Reason: ${user.suspendReason}. Contact the administrator.';
         return null;
       }
 
@@ -445,15 +469,13 @@ class AppState extends ChangeNotifier {
 
   int countVerifiedDrivers(String driverType) {
     return users
-        .where((u) =>
-            u.role == UserRole.driver &&
-            u.verified &&
-            u.driverType == driverType)
+        .where(
+          (u) => u.role == UserRole.driver && u.verified && u.driverType == driverType,
+        )
         .length;
   }
 
-  List<AppUser> get drivers =>
-      users.where((u) => u.role == UserRole.driver).toList();
+  List<AppUser> get drivers => users.where((u) => u.role == UserRole.driver).toList();
 
   void verifyDriver(AppUser driver) {
     driver.verified = true;
@@ -479,11 +501,7 @@ class AppState extends ChangeNotifier {
   }
 
   List<AppNotification> notificationsFor(String username) {
-    return notifications
-        .where((n) => n.to == username)
-        .toList()
-        .reversed
-        .toList();
+    return notifications.where((n) => n.to == username).toList().reversed.toList();
   }
 
   int unreadCount(String username) {
@@ -508,11 +526,24 @@ class AppState extends ChangeNotifier {
 
   // ----------------------------------------------------------------- fares
 
-  FareQuote quote(String mode, String a, String b) =>
-      FareService.quote(tariffs, mode, a, b);
+  FareQuote quote(String mode, String a, String b) => FareService.quote(tariffs, mode, a, b);
 
-  List<Tariff> tariffsForMode(String mode) =>
-      tariffs.where((t) => t.mode == mode).toList();
+  FareQuote quoteWithCustomEndpoints(
+    String mode,
+    String pickupAnchor,
+    String destinationAnchor, {
+    required bool customPickup,
+    required bool customDestination,
+  }) =>
+      FareService.quoteWithCustomEndpoints(
+        mode,
+        pickupAnchor,
+        destinationAnchor,
+        customPickup: customPickup,
+        customDestination: customDestination,
+      );
+
+  List<Tariff> tariffsForMode(String mode) => tariffs.where((t) => t.mode == mode).toList();
 
   /// Adds a route fare or updates the existing one.
   void upsertTariff({
@@ -534,13 +565,15 @@ class AppState extends ChangeNotifier {
       target.fare = fare;
       target.source = 'Administrator update';
     } else {
-      tariffs.add(Tariff(
-        mode: mode,
-        from: from,
-        to: to,
-        fare: fare,
-        source: 'Administrator update',
-      ));
+      tariffs.add(
+        Tariff(
+          mode: mode,
+          from: from,
+          to: to,
+          fare: fare,
+          source: 'Administrator update',
+        ),
+      );
     }
 
     notifyRole(
@@ -611,10 +644,12 @@ class AppState extends ChangeNotifier {
     if (!driver.verified || driver.suspended) return [];
 
     final open = requests
-        .where((r) =>
-            r.status == RequestStatus.pending &&
-            FareService.driverTypeFor(r.mode) == driver.driverType &&
-            !r.declinedDrivers.contains(driver.username))
+        .where(
+          (r) =>
+              r.status == RequestStatus.pending &&
+              FareService.driverTypeFor(r.mode) == driver.driverType &&
+              !r.declinedDrivers.contains(driver.username),
+        )
         .toList()
         .reversed
         .toList();
@@ -720,9 +755,8 @@ class AppState extends ChangeNotifier {
     return total / list.length;
   }
 
-  int completedTripsOf(String username) => requests
-      .where((r) => r.driver == username && r.status == RequestStatus.completed)
-      .length;
+  int completedTripsOf(String username) =>
+      requests.where((r) => r.driver == username && r.status == RequestStatus.completed).length;
 
   /// Saves a review for a completed trip (one review per trip).
   Review? addReview(TransportRequest request, int rating, String comment) {
@@ -827,8 +861,7 @@ class AppState extends ChangeNotifier {
 
     for (final r in requests) {
       if (r.driver == user.username &&
-          (r.status == RequestStatus.awaitingPassenger ||
-              r.status == RequestStatus.confirmed)) {
+          (r.status == RequestStatus.awaitingPassenger || r.status == RequestStatus.confirmed)) {
         r.declinedDrivers.add(user.username);
         r.driver = null;
         r.status = RequestStatus.pending;
@@ -862,8 +895,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<AppUser> get passengers =>
-      users.where((u) => u.role == UserRole.passenger).toList();
+  List<AppUser> get passengers => users.where((u) => u.role == UserRole.passenger).toList();
 
   // ------------------------------------------------------- reports about users
 
@@ -908,8 +940,7 @@ class AppState extends ChangeNotifier {
 
     notify(
       report.reporter,
-      'Report ${report.id} was reviewed by the administrator. ${report.response}'
-          .trim(),
+      'Report ${report.id} was reviewed by the administrator. ${report.response}'.trim(),
     );
 
     notifyListeners();

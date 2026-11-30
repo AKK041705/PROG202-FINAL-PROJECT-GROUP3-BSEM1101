@@ -72,6 +72,8 @@ The main objectives of the project are to:
 
 - Home dashboard with summary, quick actions and popular routes.
 - Transportation request form.
+- Custom pickup and destination names with a nearby listed place as the estimate anchor.
+- Approximate custom-route fare estimates using a 3 km allowance per custom endpoint.
 - Vehicle type selection.
 - Passenger and extra-seat selection.
 - Live estimated fare display.
@@ -466,6 +468,8 @@ The application uses different fare information sources for demonstration and co
 - Calculated by the application using an assumed distance and rate per kilometre.
 - Used to demonstrate fare comparison where official fare information is unavailable.
 - These estimates are not official transportation fares.
+- On a ride request, select **Can't find it? Enter a custom place** for a pickup or destination that is not listed. Enter its name and choose the nearest listed location along the route as its anchor. If the name is already in the list, choose that listed place instead.
+- A custom route never uses a published route fare. Its estimate uses the listed-anchor route distance plus 3 km for each custom endpoint, and the selected transport mode's existing rate and seat rules. It is an approximate simulated estimate: the 3 km allowance is a simple approximation, not a live map or road-distance calculation.
 
 **Exchange rates:**
 

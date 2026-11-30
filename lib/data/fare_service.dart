@@ -66,7 +66,12 @@ class FareService {
     'Bus',
   ];
 
-  static const List<String> adminFareModes = ['Okada', 'Kekeh', 'Poda-poda', 'Bus'];
+  static const List<String> adminFareModes = [
+    'Okada',
+    'Kekeh',
+    'Poda-poda',
+    'Bus',
+  ];
 
   static final Map<String, Place> _byName = {
     for (final place in kPlaces) place.name: place,
@@ -74,15 +79,13 @@ class FareService {
 
   static List<String> get placeNames => kPlaces.map((p) => p.name).toList();
 
-  static String driverTypeFor(String mode) =>
-      mode.startsWith('Taxi') ? 'Taxi' : mode;
+  static String driverTypeFor(String mode) => mode.startsWith('Taxi') ? 'Taxi' : mode;
 
   static bool isPerPassenger(String mode) => perPassengerModes.contains(mode);
 
   static Place? placeByName(String? name) => name == null ? null : _byName[name];
 
-  static String corridorOf(Place p) =>
-      p.isWesternArea ? 'Western' : p.area;
+  static String corridorOf(Place p) => p.isWesternArea ? 'Western' : p.area;
 
   /// Simulated road distance between two places.
   static int distanceKm(String a, String b) {
@@ -95,7 +98,10 @@ class FareService {
   static String? unavailableReason(String mode, String a, String b) {
     final pa = _byName[a]!;
     final pb = _byName[b]!;
-    final km = distanceKm(a, b);
+    return _unavailableReason(mode, pa, pb, distanceKm(a, b));
+  }
+
+  static String? _unavailableReason(String mode, Place pa, Place pb, int km) {
     if (mode == 'Kekeh' && !(pa.isWesternArea && pb.isWesternArea)) {
       return 'Kekeh do not run in the provinces';
     }
@@ -108,14 +114,24 @@ class FareService {
     return null;
   }
 
-  static Tariff? _routeTariff(List<Tariff> tariffs, String mode, String a, String b) {
+  static Tariff? _routeTariff(
+    List<Tariff> tariffs,
+    String mode,
+    String a,
+    String b,
+  ) {
     for (final t in tariffs) {
       if (t.mode == mode && t.matches(a, b)) return t;
     }
     return null;
   }
 
-  static Tariff? _publishedTariff(List<Tariff> tariffs, String mode, String a, String b) {
+  static Tariff? _publishedTariff(
+    List<Tariff> tariffs,
+    String mode,
+    String a,
+    String b,
+  ) {
     final route = _routeTariff(tariffs, mode, a, b);
     if (route != null) return route;
     if (_byName[a]!.area == 'City' && _byName[b]!.area == 'City') {
@@ -127,7 +143,12 @@ class FareService {
   }
 
   /// Finds the fare: published fare first, otherwise a simulated estimate.
-  static FareQuote quote(List<Tariff> tariffs, String mode, String a, String b) {
+  static FareQuote quote(
+    List<Tariff> tariffs,
+    String mode,
+    String a,
+    String b,
+  ) {
     final published = _publishedTariff(tariffs, mode, a, b);
     if (published != null) {
       return FareQuote(
@@ -149,6 +170,31 @@ class FareService {
     );
   }
 
+  /// Estimates a route containing at least one custom endpoint. Published
+  /// tariffs are intentionally bypassed; each custom endpoint adds 3 km to
+  /// the listed-anchor route distance.
+  static FareQuote quoteWithCustomEndpoints(
+    String mode,
+    String pickupAnchor,
+    String destinationAnchor, {
+    required bool customPickup,
+    required bool customDestination,
+  }) {
+    final pickup = _byName[pickupAnchor]!;
+    final destination = _byName[destinationAnchor]!;
+    final km = distanceKm(pickupAnchor, destinationAnchor) + (customPickup ? 3 : 0) + (customDestination ? 3 : 0);
+    final reason = _unavailableReason(mode, pickup, destination, km);
+    if (reason != null) return FareQuote.unavailable(reason);
+    final rule = _rates[mode]!;
+    final raw = rule[0] + rule[1] * km;
+    final amount = (raw * 2).roundToDouble() / 2;
+    return FareQuote(
+      amount: amount,
+      type: _fareTypes[mode] ?? 'Per passenger',
+      source: 'Approximate simulated estimate',
+    );
+  }
+
   static String money(double value) => 'NLe ${value.toStringAsFixed(1)}';
 
   /// One-line text for a quote, e.g. "NLe 12.0".
@@ -159,7 +205,12 @@ class FareService {
   }
 
   /// The total in NLe for a request, or null when the fare is not fixed.
-  static double? requestTotal(FareQuote q, String mode, int people, int freeSeats) {
+  static double? requestTotal(
+    FareQuote q,
+    String mode,
+    int people,
+    int freeSeats,
+  ) {
     if (!q.isAvailable || q.amount == null) return null;
     if (isPerPassenger(mode)) return q.amount! * (people + freeSeats);
     return q.amount;
