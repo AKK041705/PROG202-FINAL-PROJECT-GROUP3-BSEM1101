@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
 import '../../core/app_routes.dart';
+import '../../core/session.dart';
 import '../../core/ui_helpers.dart';
 import '../../core/validators.dart';
 import '../../data/fare_service.dart';
 import '../../models/models.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
+
+import '../../services/auth_service.dart';
 import '../../services/currency_service.dart';
 import '../../services/phone_service.dart';
 import '../../state/app_state.dart';
@@ -25,6 +29,8 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  bool _busy = false;
   final _nameController = TextEditingController();
   final _usernameController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -41,6 +47,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   void dispose() {
+    _emailController.dispose();
     _nameController.dispose();
     _usernameController.dispose();
     _phoneController.dispose();
@@ -51,8 +58,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _submit() async {
+    if (_busy || !_formKey.currentState!.validate()) return;
+    if (AuthService.enabled) {
+      await _submitAccount();
+      return;
+    }
     AppState.instance.register(
       role: _isDriver ? UserRole.driver : UserRole.passenger,
       name: _nameController.text,
@@ -70,6 +81,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
           : 'Account created. You can log in now.',
     );
     Navigator.pushReplacementNamed(context, AppRoutes.login);
+  }
+
+  Future<void> _submitAccount() async {
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
+    try {
+      final user = await Session.auth.registerAccount(
+        email: _emailController.text,
+        password: _passwordController.text,
+        username: _usernameController.text,
+        name: _nameController.text,
+        driverType: _isDriver ? _driverType : null,
+        vehicle: _vehicleController.text,
+        plate: _plateController.text,
+        phone: PhoneService.parse(_phoneController.text).e164!,
+      );
+      if (!mounted) return;
+      if (user == null) {
+        showMessage(context, 'Check your inbox for the confirmation link, then log in.');
+        Navigator.pushReplacementNamed(context, AppRoutes.login);
+      } else {
+        Session.afterLogin(user);
+        Navigator.pushNamedAndRemoveUntil(context, Session.dashboard(user), (_) => false);
+      }
+    } on AuthException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) {
+        showMessage(context, 'Could not finish signup. Check your inbox or try logging in before retrying.', error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   /// Shows the country found from the calling code, and the currency for prices.
@@ -99,7 +143,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(canPop: !_busy, child: Scaffold(
       appBar: const AppTopBar(title: 'Create account'),
       body: SafeArea(
         child: ResponsiveBody(
@@ -109,6 +153,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (AuthService.enabled) ...[
+                  AppTextField(
+                    controller: _emailController,
+                    label: 'Email address',
+                    icon: Icons.mail_outline,
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (v) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v?.trim() ?? '')
+                        ? null : 'Enter a valid email address',
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 AppDropdown(
                   label: 'I am a',
                   icon: Icons.badge_outlined,
@@ -121,7 +176,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   controller: _nameController,
                   label: 'Full name',
                   icon: Icons.person_outline,
-                  validator: (v) => Validators.required(v, 'Full name'),
+                  validator: (v) => AuthService.enabled && (v?.trim().length ?? 0) < 2
+                      ? 'Enter at least two characters' : Validators.required(v, 'Full name'),
                 ),
                 const SizedBox(height: 14),
                 AppTextField(
@@ -131,6 +187,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   validator: (v) {
                     final basic = Validators.username(v);
                     if (basic != null) return basic;
+                    if (AuthService.enabled) {
+                      return RegExp(r'^[a-z0-9_]{3,30}$').hasMatch(v!.trim().toLowerCase())
+                          ? null : 'Use 3–30 letters, numbers or underscores';
+                    }
                     if (AppState.instance.usernameTaken(v!)) return 'That username is already taken';
                     return null;
                   },
@@ -146,7 +206,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   onChanged: (_) => setState(() {}),
                 ),
-                _countryNote(),
+                if (!AuthService.enabled) _countryNote(),
                 const SizedBox(height: 14),
                 AppTextField(
                   controller: _passwordController,
@@ -185,7 +245,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     label: 'Vehicle description',
                     icon: Icons.directions_car_outlined,
                     hint: 'e.g. Toyota saloon',
-                    validator: (v) => Validators.required(v, 'Vehicle description'),
+                    validator: (v) => AuthService.enabled && (v?.trim().length ?? 0) < 2
+                        ? 'Enter at least 2 characters' : Validators.required(v, 'Vehicle description'),
                   ),
                   const SizedBox(height: 14),
                   AppTextField(
@@ -193,7 +254,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     label: 'Plate number',
                     icon: Icons.pin_outlined,
                     textInputAction: TextInputAction.done,
-                    validator: (v) => Validators.required(v, 'Plate number'),
+                    validator: (v) => AuthService.enabled && (v?.trim().length ?? 0) < 3
+                        ? 'Enter at least 3 characters' : Validators.required(v, 'Plate number'),
                   ),
                   const SizedBox(height: 14),
                   const NoteBox(
@@ -201,18 +263,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                 ],
                 const SizedBox(height: 20),
-                PrimaryButton(label: 'Create account', icon: Icons.person_add_alt_1, onPressed: _submit),
+                PrimaryButton(label: _busy ? 'Creating account…' : 'Create account', icon: Icons.person_add_alt_1, onPressed: _busy ? null : _submit),
                 TextButton(
-                  onPressed: () => Navigator.pushReplacementNamed(context, AppRoutes.login),
+                  onPressed: _busy ? null : () => Navigator.pushReplacementNamed(context, AppRoutes.login),
                   child: const Text('Already have an account? Log in'),
                 ),
                 const SizedBox(height: 8),
-                const SocialSignInRow(heading: 'Or sign up with'),
+                if (!AuthService.enabled) const SocialSignInRow(heading: 'Or sign up with'),
               ],
             ),
           ),
         ),
       ),
-    );
+    ));
   }
 }

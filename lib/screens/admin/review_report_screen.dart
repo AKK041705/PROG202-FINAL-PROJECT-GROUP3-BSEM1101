@@ -26,6 +26,14 @@ class _ReviewReportScreenState extends State<ReviewReportScreen> {
   String _status = 'Under Review';
 
   @override
+  void initState() {
+    super.initState();
+    final report = AppState.instance.reportById(widget.reportId);
+    _messageController.text = report?.response ?? '';
+    if (report?.status == ReportStatus.closed) _status = 'Closed';
+  }
+
+  @override
   void dispose() {
     _messageController.dispose();
     super.dispose();
@@ -94,7 +102,7 @@ class _ReviewReportScreenState extends State<ReviewReportScreen> {
                   state.reviewReport(
                     report,
                     _status == 'Closed' ? ReportStatus.closed : ReportStatus.underReview,
-                    _messageController.text,
+                    _messageController.text.trim().isEmpty ? report.response : _messageController.text,
                   );
                   showMessage(context, 'Report ${report.id} updated.');
                   Navigator.pop(context);

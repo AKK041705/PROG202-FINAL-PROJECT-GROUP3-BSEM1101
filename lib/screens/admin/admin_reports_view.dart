@@ -1,3 +1,5 @@
+import '../../services/auth_service.dart';
+import '../common/live_reports.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -17,6 +19,7 @@ class AdminReportsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if(AuthService.enabled) return const LiveReports(admin:true);
     final state = AppState.instance;
     return ListenableBuilder(
       listenable: state,

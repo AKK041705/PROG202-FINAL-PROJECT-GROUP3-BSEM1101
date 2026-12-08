@@ -1,3 +1,5 @@
+import '../../services/auth_service.dart';
+import '../../services/trip_sync.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_routes.dart';
@@ -30,7 +32,7 @@ class _AdminShellState extends State<AdminShell> {
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
-        final unread = state.unreadCount(state.currentUser?.username ?? '');
+        final unread = AuthService.enabled ? TripSync.instance.unread : state.unreadCount(state.currentUser?.username ?? '');
         return Scaffold(
           appBar: AppTopBar(title: _titles[_index]),
           drawer: const AppDrawer(

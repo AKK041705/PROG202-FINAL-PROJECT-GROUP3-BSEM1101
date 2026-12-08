@@ -1,3 +1,5 @@
+import '../../services/auth_service.dart';
+import '../../services/trip_sync.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/ui_helpers.dart';
@@ -47,7 +49,29 @@ class _FareEditScreenState extends State<FareEditScreen> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _delete() async {
+    final tariff = widget.tariff!;
+    final confirmed = await confirmAction(context,
+      title: 'Delete this route fare?',
+      message: 'Remove the ${tariff.mode} price for ${tariff.from} to ${tariff.to}? '
+          'Future quotes will use the remaining fare rules.',
+      confirmLabel: 'Delete fare',
+    );
+    if (!confirmed || !mounted) return;
+    if (AuthService.enabled) {
+      await _publish(original: tariff, remove: true);
+      return;
+    }
+    if (!AppState.instance.removeRouteFare(tariff)) {
+      showMessage(context, 'This fare could not be removed. Reopen the fare list.', error: true);
+      return;
+    }
+    showMessage(context, 'Route fare deleted.');
+    Navigator.pop(context);
+  }
+
+  bool _busy = false;
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     if (_from == _to) {
       showMessage(context, 'From and To cannot be the same place', error: true);
@@ -61,7 +85,17 @@ class _FareEditScreenState extends State<FareEditScreen> {
         return;
       }
     }
+    final duplicate = AppState.instance.tariffs.any((t) =>
+        t != widget.tariff && (widget.tariff?.id == null || t.id != widget.tariff!.id) && t.mode == _mode && t.matches(_from!, _to!));
+    if (duplicate) {
+      showMessage(context, 'A fare already exists for this route. Open it to edit its price.', error: true);
+      return;
+    }
     final amount = double.parse(_amountController.text.trim());
+    if (AuthService.enabled) {
+      await _publish(original: widget.tariff, amount: amount);
+      return;
+    }
     AppState.instance.upsertTariff(
       mode: _mode,
       from: _from!,
@@ -73,6 +107,18 @@ class _FareEditScreenState extends State<FareEditScreen> {
     Navigator.pop(context);
   }
 
+  Future<void> _publish({Tariff? original, double? amount, bool remove=false}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await TripSync.instance.writeFare(original: original, mode:_mode, from:_from!, to:_to!, amount:amount, remove:remove);
+      if (!mounted) return;
+      showMessage(context, remove ? 'Route fare removed.' : 'Fare published.');
+      Navigator.pop(context);
+    } catch (_) {
+      if (mounted) showMessage(context, 'Could not confirm the change. Refresh the fare list before retrying.', error:true);
+    } finally { if (mounted) setState(() => _busy=false); }
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -87,7 +133,7 @@ class _FareEditScreenState extends State<FareEditScreen> {
               children: [
                 const NoteBox(
                   text: 'Only enter fares supplied by the relevant authorities. '
-                      'Passengers are notified when a fare changes.',
+                      'Published changes apply to future quotes.',
                 ),
                 const SizedBox(height: 16),
                 AppDropdown(
@@ -122,6 +168,9 @@ class _FareEditScreenState extends State<FareEditScreen> {
                 ),
                 const SizedBox(height: 20),
                 PrimaryButton(label: 'Save fare', icon: Icons.save_outlined, onPressed: _save),
+                if (_editing)
+                  TextButton.icon(onPressed: _delete, icon: const Icon(Icons.delete_outline),
+                      label: const Text('Delete route fare')),
               ],
             ),
           ),
