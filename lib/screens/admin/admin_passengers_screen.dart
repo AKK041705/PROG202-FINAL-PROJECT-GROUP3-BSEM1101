@@ -1,3 +1,5 @@
+import 'live_admin_list.dart';
+import '../../services/auth_service.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -17,6 +19,7 @@ class AdminPassengersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AuthService.enabled) return const LiveAdminList(passengers:true);
     final state = AppState.instance;
     return Scaffold(
       appBar: const AppTopBar(title: 'Passengers'),

@@ -1,3 +1,5 @@
+import '../../services/auth_service.dart';
+import '../../services/trip_sync.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -23,6 +25,37 @@ class AdminDashboardView extends StatelessWidget {
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
+        if (AuthService.enabled) {
+          final sync=TripSync.instance;
+          final report=sync.boards['overview'];
+          if(report==null && sync.error==null) return const Center(child:CircularProgressIndicator());
+          return RefreshIndicator(onRefresh:sync.refresh,child:ListView(padding:const EdgeInsets.all(16),physics:const AlwaysScrollableScrollPhysics(),children:[
+            const SectionTitle('Administrator dashboard'),
+            if(sync.error!=null) TextButton(onPressed:sync.refresh,child:Text(sync.error!)),
+            if(report!=null) GridView.count(crossAxisCount:2,shrinkWrap:true,
+              physics:const NeverScrollableScrollPhysics(),crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:1.5,
+              children:[
+                for(final item in report.first.entries) StatCard(label:item.key,value:item.value.toString(),
+                  icon:switch(item.key){
+                    'Passengers'=>Icons.people_outline,
+                    'Total rides'||'Completed rides'=>Icons.route_outlined,
+                    'Open fare reports'=>Icons.flag_outlined,
+                    _=>Icons.badge_outlined,
+                  },
+                  onTap:(){
+                    if(item.key=='Passengers'){ Navigator.pushNamed(context,AppRoutes.adminPassengers); }
+                    else if(item.key=='Open fare reports'){ onOpenTab(3); }
+                    else if(item.key.endsWith('rides')){Navigator.pushNamed(context,AppRoutes.adminRequests,
+                      arguments:item.key=='Completed rides'?'Completed':'All');}
+                    else {onOpenTab(1);}
+                  }),
+              ]),
+            const SectionTitle('Recent audit activity'),
+            for(final r in sync.boards['audit'] ?? <Map<String,dynamic>>[]) ListTile(
+              title:Text("${r['action']} · ${r['table_name']} #${r['record_id'] ?? ''}"),
+              subtitle:Text(DateTime.parse(r['created_at']).toLocal().toString().split('.').first)),
+          ]));
+        }
         final drivers = state.drivers;
         final waiting = drivers.where((d) => !d.verified).length;
         final passengers = state.users.where((u) => u.role == UserRole.passenger).length;
@@ -52,7 +85,7 @@ class AdminDashboardView extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(18)),
+                decoration: BoxDecoration(color: AppColors.greenDark, borderRadius: BorderRadius.circular(18)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

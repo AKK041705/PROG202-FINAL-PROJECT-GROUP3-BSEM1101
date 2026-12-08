@@ -66,12 +66,7 @@ class FareService {
     'Bus',
   ];
 
-  static const List<String> adminFareModes = [
-    'Okada',
-    'Kekeh',
-    'Poda-poda',
-    'Bus',
-  ];
+  static final List<String> adminFareModes = seatCapacity.keys.toList(growable: false);
 
   static final Map<String, Place> _byName = {
     for (final place in kPlaces) place.name: place,

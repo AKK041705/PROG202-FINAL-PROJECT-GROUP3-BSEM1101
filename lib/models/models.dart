@@ -115,7 +115,9 @@ class AppUser {
 
 /// One fare record. from == '*' means a flat "pole to pole" fare.
 class Tariff {
+  final int? id;
   Tariff({
+    this.id,
     required this.mode,
     required this.from,
     required this.to,
