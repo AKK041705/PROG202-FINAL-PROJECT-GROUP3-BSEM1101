@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
+import '../../widgets/driver_portrait.dart';
 import '../../core/ui_helpers.dart';
 import '../../data/fare_service.dart';
 import '../../models/models.dart';
@@ -32,8 +33,7 @@ class _TripMapScreenState extends State<TripMapScreen> with SingleTickerProvider
     super.dispose();
   }
 
-  int _etaMinutes(TransportRequest r) {
-    final km = FareService.distanceKm(r.pickup, r.destination);
+  int _etaMinutes(TransportRequest r, int km) {
     final speed = r.mode == 'Okada' ? 25.0 : 35.0;
     final minutes = (km / speed * 60).ceil();
     return minutes < 2 ? 2 : minutes;
@@ -57,7 +57,9 @@ class _TripMapScreenState extends State<TripMapScreen> with SingleTickerProvider
           );
         }
         final driver = request.driver == null ? null : state.findUser(request.driver!);
-        final eta = _etaMinutes(request);
+        final listed = FareService.placeByName(request.pickup) != null &&
+            FareService.placeByName(request.destination) != null;
+        final km = listed ? FareService.distanceKm(request.pickup, request.destination) : null;
         return Scaffold(
           appBar: AppTopBar(title: 'Track ${request.id}'),
           body: SafeArea(
@@ -74,17 +76,17 @@ class _TripMapScreenState extends State<TripMapScreen> with SingleTickerProvider
                           ),
                         ),
                       ),
-                      Positioned(
+                      if (km != null) Positioned(
                         left: 12,
                         top: 12,
-                        child: _MapChip(icon: Icons.schedule, text: 'About $eta min'),
+                        child: _MapChip(icon: Icons.schedule, text: 'About ${_etaMinutes(request, km)} min'),
                       ),
-                      Positioned(
+                      if (km != null) Positioned(
                         right: 12,
                         top: 12,
                         child: _MapChip(
                           icon: Icons.route,
-                          text: '${FareService.distanceKm(request.pickup, request.destination)} km',
+                          text: '$km km',
                         ),
                       ),
                       Positioned(
@@ -98,7 +100,7 @@ class _TripMapScreenState extends State<TripMapScreen> with SingleTickerProvider
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            'Illustration only. Live GPS tracking will be added in the final project.',
+                            'Illustrated route · Vehicle movement is simulated',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
                           ),
@@ -115,10 +117,10 @@ class _TripMapScreenState extends State<TripMapScreen> with SingleTickerProvider
                       children: [
                         Row(
                           children: [
-                            CircleAvatar(
-                              backgroundColor: AppColors.green,
-                              child: Text(driver?.initials ?? '?', style: const TextStyle(color: Colors.white)),
-                            ),
+                            if (driver != null)
+                              DriverPortrait(driver, radius: 22)
+                            else
+                              const CircleAvatar(child: Icon(Icons.person_outline)),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(

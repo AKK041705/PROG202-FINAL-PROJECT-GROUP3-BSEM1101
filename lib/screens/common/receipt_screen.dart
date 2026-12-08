@@ -29,7 +29,7 @@ class ReceiptScreen extends StatelessWidget {
 
     String two(int value) => value.toString().padLeft(2, '0');
 
-    return '${two(date.day)} ${months[date.month - 1]} ${date.year}';
+    return '${two(date.day)} ${months[date.month - 1]} ${date.year} · ${two(date.hour)}:${two(date.minute)}';
   }
 
   @override
@@ -54,7 +54,7 @@ class ReceiptScreen extends StatelessWidget {
       request.payAmount!,
       request.payCurrency,
     );
-    final paidAt = request.paidAt ?? DateTime.now();
+    final paidAt = request.paidAt?.toLocal();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -63,15 +63,15 @@ class ReceiptScreen extends StatelessWidget {
         child: Column(
           children: [
             Expanded(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 340),
                     child: _receipt(
                       id: request.id,
-                      date: _date(paidAt),
-                      passenger: passenger?.name ?? '-',
+                      date: paidAt == null ? 'Time unavailable' : _date(paidAt),
+                      passenger: passenger?.name ?? request.passenger,
                       pickup: request.pickup,
                       destination: request.destination,
                       method: request.payMethod ?? '-',
@@ -157,7 +157,7 @@ class ReceiptScreen extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            'PAYMENT RECEIPT',
+            'DEMO PAYMENT RECEIPT',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: secondary,
@@ -166,32 +166,6 @@ class ReceiptScreen extends StatelessWidget {
               letterSpacing: 1,
             ),
           ),
-          const SizedBox(height: 16),
-          _row('Receipt No.', 'PAY-$id'),
-          _row('Date', date),
-          _row('Passenger', passenger),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Divider(color: Color(0xFFDCE5DE)),
-          ),
-          const Text(
-            'JOURNEY',
-            style: TextStyle(
-              color: Color(0xFF16803C),
-              fontWeight: FontWeight.w900,
-              fontSize: 11,
-              letterSpacing: 1,
-            ),
-          ),
-          const SizedBox(height: 10),
-          _location('From', pickup),
-          const SizedBox(height: 9),
-          _location('To', destination),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Divider(color: Color(0xFFDCE5DE)),
-          ),
-          _row('Payment method', method),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.symmetric(
@@ -228,6 +202,32 @@ class ReceiptScreen extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 16),
+          _row('Receipt No.', 'PAY-$id'),
+          _row('Date', date),
+          _row('Passenger', passenger),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Divider(color: Color(0xFFDCE5DE)),
+          ),
+          const Text(
+            'JOURNEY',
+            style: TextStyle(
+              color: Color(0xFF16803C),
+              fontWeight: FontWeight.w900,
+              fontSize: 11,
+              letterSpacing: 1,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _location('From', pickup),
+          const SizedBox(height: 9),
+          _location('To', destination),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Divider(color: Color(0xFFDCE5DE)),
+          ),
+          _row('Payment method', method),
           const SizedBox(height: 14),
           const Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -248,16 +248,6 @@ class ReceiptScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'DEMO RECEIPT',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: secondary,
-              fontSize: 9,
-              letterSpacing: 1,
-            ),
-          ),
         ],
       ),
     );
@@ -274,7 +264,7 @@ class ReceiptScreen extends StatelessWidget {
               label,
               style: const TextStyle(
                 color: Color(0xFF46554B),
-                fontSize: 11,
+                fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -286,7 +276,7 @@ class ReceiptScreen extends StatelessWidget {
               textAlign: TextAlign.right,
               style: const TextStyle(
                 color: Color(0xFF17231B),
-                fontSize: 11,
+                fontSize: 14,
                 fontWeight: FontWeight.w800,
               ),
             ),

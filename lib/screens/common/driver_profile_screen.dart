@@ -1,6 +1,9 @@
+import '../../services/auth_service.dart';
+import 'live_driver_directory.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
+import '../../widgets/driver_portrait.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_card.dart';
@@ -18,6 +21,7 @@ class DriverProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AuthService.enabled) return LiveDriverDirectory(handle:username);
     final state = AppState.instance;
     return ListenableBuilder(
       listenable: state,
@@ -68,14 +72,7 @@ class DriverProfileScreen extends StatelessWidget {
                     decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(18)),
                     child: Row(
                       children: [
-                        CircleAvatar(
-                          radius: 34,
-                          backgroundColor: Colors.white,
-                          child: Text(
-                            driver.initials,
-                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.greenDark),
-                          ),
-                        ),
+                        DriverPortrait(driver, radius: 34),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(
@@ -94,10 +91,10 @@ class DriverProfileScreen extends StatelessWidget {
                                 children: [
                                   Icon(driver.verified ? Icons.verified : Icons.hourglass_top, color: Colors.white, size: 16),
                                   const SizedBox(width: 4),
-                                  Text(
+                                  Flexible(child: Text(
                                     driver.verified ? 'Verified by the administrator' : 'Waiting for verification',
                                     style: const TextStyle(color: Colors.white, fontSize: 12),
-                                  ),
+                                  )),
                                 ],
                               ),
                             ],

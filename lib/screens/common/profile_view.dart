@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
+import '../../widgets/driver_portrait.dart';
 import '../../core/app_routes.dart';
 import '../../core/session.dart';
 import '../../core/ui_helpers.dart';
@@ -30,7 +31,9 @@ class ProfileView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(
-                child: Container(
+                child: user.role != UserRole.administrator
+                    ? DriverPortrait(user, radius: 44, editable: true)
+                    : Container(
                   width: 88,
                   height: 88,
                   alignment: Alignment.center,
@@ -104,7 +107,13 @@ class ProfileView extends StatelessWidget {
                     confirmLabel: 'Log out',
                   );
                   if (!ok) return;
-                  Session.logout();
+                  try {
+                    await Session.logout();
+                  } catch (_) {
+                    if (context.mounted) showMessage(context, 'Could not log out. Please retry.', error: true);
+                    return;
+                  }
+                  if (!navigator.mounted) return;
                   navigator.pushNamedAndRemoveUntil(AppRoutes.welcome, (route) => false);
                 },
               ),

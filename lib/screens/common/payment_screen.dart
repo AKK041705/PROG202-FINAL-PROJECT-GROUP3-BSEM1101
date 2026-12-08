@@ -21,25 +21,19 @@ class PaymentScreen extends StatefulWidget {
 }
 
 class _PaymentScreenState extends State<PaymentScreen> {
-  static const List<_Method> _methods = [
-    _Method(
-      'Cash to driver',
-      Icons.payments_outlined,
-      'Pay the driver when you travel',
-    ),
-    _Method(
-      'Mobile money (demo)',
-      Icons.phone_android,
-      'Demo only, no real payment',
-    ),
-    _Method(
-      'Card (demo)',
-      Icons.credit_card,
-      'Demo only, no real payment',
-    ),
-  ];
+  static const methods = {
+    'Cash': Icons.payments_outlined,
+    'Mobile money': Icons.phone_android,
+    'Card': Icons.credit_card,
+  };
+  String _selected = 'Cash';
+  String _wallet = 'Orange Money';
 
-  String _method = _methods.first.name;
+  String get _method => switch (_selected) {
+    'Mobile money' => _wallet,
+    'Card' => 'Card ending in 4242',
+    _ => 'Cash to driver',
+  };
 
   Future<void> _pay() async {
     final state = AppState.instance;
@@ -267,7 +261,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               icon: Icons.payments_outlined,
               title: 'Nothing to pay here',
               message:
-                  'This fare is agreed with the driver, so there is no amount to pay in the app.',
+              'This fare is agreed with the driver, so there is no amount to pay in the app.',
             ),
           );
         }
@@ -284,56 +278,62 @@ class _PaymentScreenState extends State<PaymentScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                // Amount section
-                AppCard(
-                  color: AppColors.surface,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.account_balance_wallet_outlined,
-                            color: AppColors.green,
-                            size: 21,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'AMOUNT TO PAY',
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                        ],
+                Text(amount, style: TextStyle(color: AppColors.textPrimary,
+                    fontSize: 32, fontWeight: FontWeight.w800)),
+                Text('${request.pickup} → ${request.destination} · ${request.id}'),
+                const SectionTitle('Payment method'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final entry in methods.entries)
+                      ChoiceChip(
+                        avatar: Icon(entry.value, size: 18),
+                        label: Text(entry.key),
+                        selected: _selected == entry.key,
+                        onSelected: (_) => setState(() => _selected = entry.key),
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        amount,
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 32,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        request.payCurrency == 'NLe'
-                            ? 'Paid in leones.'
-                            : 'Paid in ${request.payCurrency}. It is not converted to leones by the app.',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
-
+                const SizedBox(height: 12),
+                if (_selected == 'Card')
+                  _DemoCard(holder: state.currentUser?.name ?? 'Sample passenger')
+                else if (_selected == 'Mobile money')
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text('Choose your wallet', style: TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 17)),
+                        for (final wallet in const ['Orange Money', 'Afrimoney'])
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: CircleAvatar(
+                              backgroundColor: wallet == 'Orange Money'
+                                  ? const Color(0xFFFF7900) : const Color(0xFF7E191E),
+                              foregroundColor: wallet == 'Orange Money' ? Colors.black : Colors.white,
+                              child: const Icon(Icons.account_balance_wallet_outlined),
+                            ),
+                            title: Text(wallet),
+                            trailing: Icon(_wallet == wallet
+                                ? Icons.radio_button_checked : Icons.radio_button_off),
+                            selected: _wallet == wallet,
+                            onTap: () => setState(() => _wallet = wallet),
+                          ),
+                      ],
+                    ),
+                  )
+                else
+                  const AppCard(child: Text('Pay the driver in cash when you travel.')),
+                const SizedBox(height: 12),
+                PrimaryButton(
+                  label: 'Pay $amount',
+                  icon: Icons.payments_outlined,
+                  onPressed: _pay,
+                ),
                 const SizedBox(height: 8),
-
+                const Text('Demo payment only. No money is transferred.',
+                    textAlign: TextAlign.center),
                 // Trip information
                 const SectionTitle('Trip information'),
 
@@ -365,110 +365,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
                 const SizedBox(height: 8),
 
-                // Payment methods
-                const SectionTitle('Choose payment method'),
-
-                for (final method in _methods)
-                  AppCard(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    color: _method == method.name
-                        ? AppColors.greenTint
-                        : AppColors.surface,
-                    borderColor: _method == method.name
-                        ? AppColors.green
-                        : AppColors.border,
-                    onTap: () {
-                      setState(() {
-                        _method = method.name;
-                      });
-                    },
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: _method == method.name
-                                ? AppColors.green
-                                : AppColors.background,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            method.icon,
-                            color: _method == method.name
-                                ? Colors.white
-                                : AppColors.textSecondary,
-                            size: 23,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                method.name,
-                                style: TextStyle(
-                                  color: AppColors.textPrimary,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                method.hint,
-                                style: TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Icon(
-                          _method == method.name
-                              ? Icons.check_circle
-                              : Icons.circle_outlined,
-                          color: _method == method.name
-                              ? AppColors.green
-                              : AppColors.textSecondary,
-                          size: 23,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                const SizedBox(height: 8),
-
-                // Demo payment notice
-                NoteBox(
-                  text:
-                      'Demo payment: no real money is taken. Prices are set in leones. Accepting foreign currency in Sierra Leone must follow Bank of Sierra Leone rules.',
-                  icon: Icons.info_outline,
-                  color: AppColors.amber,
-                  background: AppColors.amberTint,
-                ),
-
-                const SizedBox(height: 18),
-
-                PrimaryButton(
-                  label: 'Pay $amount',
-                  icon: Icons.lock_outline,
-                  onPressed: _pay,
-                ),
-
-                const SizedBox(height: 12),
-
-                Center(
-                  child: Text(
-                    'Secure demo payment',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -478,10 +374,48 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 }
 
-class _Method {
-  const _Method(this.name, this.icon, this.hint);
+class _DemoCard extends StatelessWidget {
+  const _DemoCard({required this.holder});
 
-  final String name;
-  final IconData icon;
-  final String hint;
+  final String holder;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF224F42), Color(0xFF102A33)],
+        ),
+      ),
+      child: DefaultTextStyle(
+        style: const TextStyle(color: Colors.white, fontSize: 15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(children: [
+              Expanded(child: Text('Salone Transport Hub',
+                  style: TextStyle(fontWeight: FontWeight.w700))),
+              Icon(Icons.contactless_outlined, color: Colors.white),
+            ]),
+            const SizedBox(height: 12),
+            const Icon(Icons.sim_card_outlined, color: Color(0xFFE5C780), size: 30),
+            const SizedBox(height: 8),
+            const FittedBox(fit: BoxFit.scaleDown, child: Text('••••   ••••   ••••   4242',
+                style: TextStyle(fontSize: 22, letterSpacing: 1.4))),
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(child: Text(holder)),
+              const SizedBox(width: 8),
+              const Text('DEMO CARD', style: TextStyle(fontSize: 12)),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
 }

@@ -1,6 +1,11 @@
+import '../../services/auth_service.dart';
+import '../../services/trip_sync.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
+import '../../models/models.dart';
+import '../passenger/request_transport_screen.dart';
+import '../passenger/report_fare_screen.dart';
 import '../../core/app_preferences.dart';
 import '../../services/currency_service.dart';
 import '../../data/fare_service.dart';
@@ -38,6 +43,69 @@ class _FaresViewState extends State<FaresView> {
   late String? _destination = widget.initialRoute?[1] ?? 'Wilberforce';
   late bool _compare = widget.startOnCompare;
 
+  bool _availableOnly = false;
+
+  Iterable<String> _modes(AppState state) => FareService.fareModes.where(
+        (mode) => !_availableOnly || state.quote(mode, _pickup!, _destination!).isAvailable,
+      );
+
+  Future<void> _openFare(String mode, FareQuote quote) async {
+    final pickup = _pickup!;
+    final destination = _destination!;
+    final passenger = AppState.instance.currentUser?.role == UserRole.passenger;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$pickup → $destination', style: Theme.of(sheet).textTheme.titleLarge),
+              const SizedBox(height: 16),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(modeIcon(mode), color: AppColors.green),
+                title: Text(mode),
+                subtitle: Text(quote.isAvailable ? quote.type : 'Unavailable on this route'),
+              ),
+              if (quote.isAvailable) ...[
+                Text(FareService.amountText(quote), style: Theme.of(sheet).textTheme.headlineMedium),
+                const SizedBox(height: 8),
+                Align(alignment: Alignment.centerLeft, child: SourceTag(quote.source)),
+                const SizedBox(height: 12),
+                Text(quote.isNegotiated
+                    ? 'Agree the amount with your driver before departure.'
+                    : quote.isSimulated
+                        ? 'This estimate uses the route distance and a sample rate.'
+                        : quote.flat
+                            ? 'This price covers one short pole-to-pole trip.'
+                            : 'This is the recorded fare for this route.'),
+                if (passenger) ...[
+                  const SizedBox(height: 20),
+                  PrimaryButton(label: 'Request this ride', icon: Icons.arrow_forward,
+                      onPressed: () => Navigator.pop(sheet, 'book')),
+                ],
+              ] else Text(quote.unavailableReason!),
+              if (passenger)
+                TextButton(onPressed: () => Navigator.pop(sheet, 'report'),
+                    child: const Text('Report a fare difference')),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    final page = action == 'book'
+        ? RequestTransportScreen(initialMode: mode, pickup: RouteLocation.listed(pickup),
+            destination: RouteLocation.listed(destination))
+        : ReportFareScreen(mode: mode, pickup: pickup, destination: destination);
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+
   void _swap() {
     setState(() {
       final temp = _pickup;
@@ -52,6 +120,10 @@ class _FaresViewState extends State<FaresView> {
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
+        if (AuthService.enabled && !TripSync.instance.faresLoaded) {
+          return Center(child: TripSync.instance.error==null ? const CircularProgressIndicator()
+            : TextButton(onPressed:TripSync.instance.refresh,child:const Text('Could not load published fares. Retry')));
+        }
         final ready = _pickup != null && _destination != null && _pickup != _destination;
         return ResponsiveBody(
           child: Column(
@@ -120,6 +192,17 @@ class _FaresViewState extends State<FaresView> {
                   style: TextStyle(color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilterChip(
+                    label: const Text('Available modes only'),
+                    selected: _availableOnly,
+                    onSelected: (selected) => setState(() => _availableOnly = selected),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text('Select a mode for fare details.', style: TextStyle(color: AppColors.textSecondary)),
+                const SizedBox(height: 10),
                 if (_compare) _buildCompare(state) else _buildList(state),
                 const SizedBox(height: 8),
                 const NoteBox(
@@ -152,8 +235,12 @@ class _FaresViewState extends State<FaresView> {
   Widget _buildList(AppState state) {
     return Column(
       children: [
-        for (final mode in FareService.fareModes)
-          FareTile(mode: mode, quote: state.quote(mode, _pickup!, _destination!)),
+        for (final mode in _modes(state))
+          FareTile(
+            mode: mode,
+            quote: state.quote(mode, _pickup!, _destination!),
+            onTap: () => _openFare(mode, state.quote(mode, _pickup!, _destination!)),
+          ),
       ],
     );
   }
@@ -169,8 +256,12 @@ class _FaresViewState extends State<FaresView> {
         mainAxisSpacing: 10,
       ),
       children: [
-        for (final mode in FareService.fareModes)
-          CompareCard(mode: mode, quote: state.quote(mode, _pickup!, _destination!)),
+        for (final mode in _modes(state))
+          CompareCard(
+            mode: mode,
+            quote: state.quote(mode, _pickup!, _destination!),
+            onTap: () => _openFare(mode, state.quote(mode, _pickup!, _destination!)),
+          ),
       ],
     );
   }
