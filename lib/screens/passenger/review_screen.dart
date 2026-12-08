@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
+import '../../core/session.dart';
+import '../../models/models.dart';
 import '../../core/app_colors.dart';
 import '../../core/ui_helpers.dart';
 import '../../state/app_state.dart';
@@ -13,8 +17,16 @@ import '../../widgets/responsive_body.dart';
 
 /// Rate a driver and leave a comment after a completed trip.
 class ReviewScreen extends StatefulWidget {
-  const ReviewScreen({super.key, required this.requestId});
+  const ReviewScreen({super.key, required this.requestId})
+      : liveId = null, liveDriver = null, liveRoute = null;
 
+  const ReviewScreen.live({super.key, required this.requestId, required int rideId,
+    required String driverName, required String route})
+      : liveId = rideId, liveDriver = driverName, liveRoute = route;
+
+  final int? liveId;
+  final String? liveDriver;
+  final String? liveRoute;
   final String requestId;
 
   @override
@@ -33,17 +45,64 @@ class _ReviewScreenState extends State<ReviewScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  bool _saving = false;
+  late Future<Map<String, dynamic>?> _existing;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.liveId != null) _existing = _readExisting();
+  }
+
+  Future<Map<String, dynamic>?> _readExisting() {
+    return Session.auth.client.from('reviews').select('rating, comment')
+        .eq('request_id', widget.liveId!).maybeSingle();
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
     final valid = _formKey.currentState!.validate();
     setState(() => _showRatingError = _rating == 0);
     if (!valid || _rating == 0) return;
-    final state = AppState.instance;
-    final request = state.requestById(widget.requestId);
-    if (request == null) return;
-    final review = state.addReview(request, _rating, _commentController.text);
-    if (review == null) {
-      showMessage(context, 'This trip cannot be reviewed.', error: true);
-      return;
+    if (widget.liveId != null) {
+      setState(() => _saving = true);
+      try {
+        final client = Session.auth.client;
+        final passenger = client.auth.currentUser?.id;
+        if (passenger == null) throw StateError('Signed out');
+        final trip = await client.from('transport_requests').select('driver_id')
+            .eq('request_id', widget.liveId!).eq('passenger_id', passenger)
+            .eq('status', 'completed').single();
+        await client.from('reviews').insert({
+          'request_id': widget.liveId, 'driver_id': trip['driver_id'],
+          'passenger_id': passenger, 'rating': _rating, 'comment': _commentController.text.trim(),
+        });
+      } on PostgrestException catch (e) {
+        if (!mounted) return;
+        if (e.code == '23505') {
+          setState(() => _existing = _readExisting());
+        } else {
+          showMessage(context, e.message, error: true);
+        }
+        return;
+      } catch (_) {
+        if (mounted) {
+          setState(() => _existing = _readExisting());
+          showMessage(context, 'Check the saved review before retrying.');
+        }
+        return;
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      if (!mounted) return;
+    } else {
+      final state = AppState.instance;
+      final trip = state.requestById(widget.requestId);
+      if (trip == null || trip.passenger != state.currentUser?.username ||
+          state.addReview(trip, _rating, _commentController.text) == null) {
+        showMessage(context, 'This trip cannot be reviewed.', error: true);
+        return;
+      }
     }
     showMessage(context, 'Thank you for your review.');
     Navigator.pop(context);
@@ -53,8 +112,29 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Widget build(BuildContext context) {
     final state = AppState.instance;
     final request = state.requestById(widget.requestId);
-    final driver = request?.driver == null ? null : state.findUser(request!.driver!);
-    if (request == null || driver == null) {
+    if (widget.liveId != null) {
+      return FutureBuilder<Map<String, dynamic>?>(
+        future: _existing,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.done && !snapshot.hasError && !snapshot.hasData) {
+            return _form(widget.liveDriver!, widget.liveRoute!);
+          }
+          return Scaffold(appBar: const AppTopBar(title: 'Your review'), body: Center(
+            child: snapshot.hasError
+                ? TextButton(onPressed: () => setState(() => _existing = _readExisting()), child: const Text('Could not load review. Retry'))
+                : snapshot.data == null
+                    ? const CircularProgressIndicator()
+                    : Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(widget.liveDriver!), RatingStars(rating: (snapshot.data!['rating'] as num).toDouble()),
+                        Text(snapshot.data!['comment'] as String? ?? ''),
+                      ]),
+          ));
+        },
+      );
+    }
+    final driver = request?.driver;
+    if (request == null || driver == null || request.status != RequestStatus.completed ||
+        request.passenger != state.currentUser?.username) {
       return Scaffold(
         appBar: const AppTopBar(title: 'Rate your driver'),
         body: const EmptyState(
@@ -64,6 +144,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
         ),
       );
     }
+    return _form(state.findUser(driver)?.name ?? driver, '${request.pickup} to ${request.destination}');
+  }
+
+  Widget _form(String driverName, String route) {
     const labels = ['Tap a star', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
     return Scaffold(
       appBar: const AppTopBar(title: 'Rate your driver'),
@@ -81,15 +165,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       CircleAvatar(
                         radius: 26,
                         backgroundColor: AppColors.green,
-                        child: Text(driver.initials, style: const TextStyle(color: Colors.white)),
+                        child: const Icon(Icons.person, color: Colors.white),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(driver.name, style: const TextStyle(fontWeight: FontWeight.w800)),
-                            Text('${request.pickup} to ${request.destination}',
+                            Text(driverName, style: const TextStyle(fontWeight: FontWeight.w800)),
+                            Text(route,
                                 style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                           ],
                         ),
@@ -122,10 +206,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 ),
                 const SizedBox(height: 8),
                 const NoteBox(
-                  text: 'Your first name and comment are shown on the driver\'s profile. Be honest and polite.',
+                  text: 'Your review is linked to this trip.',
                 ),
                 const SizedBox(height: 20),
-                PrimaryButton(label: 'Send review', icon: Icons.send, onPressed: _submit),
+                PrimaryButton(label: 'Send review', icon: Icons.send, onPressed: _saving ? null : _submit),
               ],
             ),
           ),
