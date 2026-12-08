@@ -1,4 +1,12 @@
+import '../../services/trip_sync.dart';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
+import '../../core/session.dart';
+import '../../services/auth_service.dart';
+import '../common/live_rides_view.dart';
 
 import '../../core/app_colors.dart';
 import '../../core/app_preferences.dart';
@@ -22,7 +30,10 @@ import '../../widgets/responsive_body.dart';
 /// Form for requesting a ride: route, vehicle type, number of people and how
 /// many extra seats to keep free. Shows the estimated fare as the form changes.
 class RequestTransportScreen extends StatefulWidget {
-  const RequestTransportScreen({super.key, this.initialMode});
+  const RequestTransportScreen({super.key, this.initialMode, this.pickup, this.destination});
+
+  final RouteLocation? pickup;
+  final RouteLocation? destination;
 
   /// Optional vehicle type chosen on the home screen.
   final String? initialMode;
@@ -35,8 +46,8 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
   final _formKey = GlobalKey<FormState>();
   final _noteController = TextEditingController();
 
-  RouteLocation? _pickup;
-  RouteLocation? _destination;
+  late RouteLocation? _pickup = widget.pickup;
+  late RouteLocation? _destination = widget.destination;
   late String? _mode = widget.initialMode;
   int _people = 1;
   int _freeSeats = 0;
@@ -45,7 +56,16 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
   DateTime? _when;
 
   @override
+  void initState() {
+    super.initState();
+    if (AuthService.enabled) AppState.instance.addListener(_updateQuote);
+  }
+
+  void _updateQuote() { if (mounted) setState(() {}); }
+
+  @override
   void dispose() {
+    AppState.instance.removeListener(_updateQuote);
     _noteController.dispose();
     super.dispose();
   }
@@ -79,8 +99,33 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
     });
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+  bool get _sameLocation => _pickup != null &&
+        _destination != null &&
+        _pickup!.name.trim().toLowerCase() == _destination!.name.trim().toLowerCase();
+
+  bool _sending = false;
+  late final String _submission = List.generate(32, (_) => _random.nextInt(16).toRadixString(16)).join();
+  final _random = Random.secure();
+
+  Future<void> _submit() async {
+    if (_sending) return;
+    if (AuthService.enabled && !TripSync.instance.faresLoaded) {
+      showMessage(context,'Waiting for published fares. Check your connection and retry.', error:true);
+      return;
+    }
+    if (!_formKey.currentState!.validate()) {
+      final message = _pickup == null
+          ? 'Check the pickup fields above.'
+          : _destination == null
+              ? 'Check the destination fields above.'
+              : 'Check the highlighted trip details.';
+      showMessage(context, message, error: true);
+      return;
+    }
+    if (_sameLocation) {
+      showMessage(context, 'Choose different pickup and destination places.', error: true);
+      return;
+    }
     final state = AppState.instance;
     final quote = _quoteFor(state, _mode!, _pickup!, _destination!);
     if (!quote.isAvailable) {
@@ -115,6 +160,35 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
       _people,
       _perSeat ? _freeSeats : 0,
     );
+    if (AuthService.enabled) {
+      setState(() => _sending = true);
+      try {
+        final code = await Session.auth.client.rpc('send_ride', params: {
+          'submission': _submission,
+          'form': {
+            'pickup_anchor': _pickup!.anchor, 'destination_anchor': _destination!.anchor,
+            'pickup': _pickup!.name, 'destination': _destination!.name, 'mode': _mode,
+            'people': _people, 'free_seats': _perSeat ? _freeSeats : 0,
+            'scheduled_at': _scheduled ? _when!.toUtc().toIso8601String() : null,
+            'note': _noteController.text.trim(),
+            'fare_text': FareService.requestFareText(quote, _mode!, _people, _perSeat ? _freeSeats : 0),
+            'total': total, 'currency': _payCurrency, 'rate': CurrencyService.rateFor(_payCurrency),
+            'pay_amount': total == null ? null : CurrencyService.amountIn(total, _payCurrency),
+          },
+        });
+        if (!mounted) return;
+        showMessage(context, 'Request $code sent.');
+        Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) =>
+          const Scaffold(appBar: AppTopBar(title: 'My requests'), body: SafeArea(child: LiveRidesView(board: 'passenger')))));
+      } on PostgrestException catch (e) {
+        if (mounted) showMessage(context, e.message, error: true);
+      } catch (_) {
+        if (mounted) showMessage(context, 'Could not confirm delivery. Check My requests or retry here.', error: true);
+      } finally {
+        if (mounted) setState(() => _sending = false);
+      }
+      return;
+    }
     final request = state.createRequest(
       pickup: _pickup!.name,
       destination: _destination!.name,
@@ -144,16 +218,13 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
   @override
   Widget build(BuildContext context) {
     final state = AppState.instance;
-    final sameLocation = _pickup != null &&
-        _destination != null &&
-        _pickup!.name.trim().toLowerCase() == _destination!.name.trim().toLowerCase();
-    final ready = _pickup != null && _destination != null && !sameLocation && _mode != null;
+    final ready = _pickup != null && _destination != null && !_sameLocation && _mode != null;
     final quote = ready ? _quoteFor(state, _mode!, _pickup!, _destination!) : null;
     final driverType = _mode == null ? null : FareService.driverTypeFor(_mode!);
     final drivers = driverType == null ? 0 : state.countVerifiedDrivers(driverType);
 
     return Scaffold(
-      appBar: const AppTopBar(title: 'Request transportation'),
+      appBar: const AppTopBar(title: 'Request a ride'),
       body: SafeArea(
         child: ResponsiveBody(
           maxWidth: 560,
@@ -162,6 +233,7 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const SectionTitle('Your route'),
                 RouteLocationPickerField(
                   label: 'Pickup',
                   value: _pickup,
@@ -176,15 +248,7 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
                   onChanged: (v) => setState(() => _destination = v),
                 ),
                 const SizedBox(height: 14),
-                AppDropdown(
-                  label: 'Transportation type',
-                  icon: Icons.directions_bus_outlined,
-                  value: _mode,
-                  items: FareService.seatCapacity.keys.toList(),
-                  onChanged: _onModeChanged,
-                  validator: (v) => v == null ? 'Choose a transportation type' : null,
-                ),
-                if (sameLocation) ...[
+                if (_sameLocation) ...[
                   const SizedBox(height: 12),
                   NoteBox(
                     text: 'Pickup and destination cannot be the same place.',
@@ -193,6 +257,15 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
                     background: AppColors.redTint,
                   ),
                 ],
+                const SectionTitle('Trip details'),
+                AppDropdown(
+                  label: 'Vehicle type',
+                  icon: Icons.directions_bus_outlined,
+                  value: _mode,
+                  items: FareService.seatCapacity.keys.toList(),
+                  onChanged: _onModeChanged,
+                  validator: (v) => v == null ? 'Choose a vehicle type' : null,
+                ),
                 if (_mode != null) ...[
                   const SectionTitle('Who is travelling?'),
                   QuantityStepper(
@@ -224,7 +297,7 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
                       text: 'This is a private trip. The whole vehicle is yours for one fare.',
                     ),
                 ],
-                const SectionTitle('When do you need it?'),
+                const SectionTitle('Pickup time'),
                 Row(
                   children: [
                     Expanded(
@@ -324,7 +397,9 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
                     ),
                     const SizedBox(height: 10),
                   ],
-                  if (quote.isAvailable && drivers == 0)
+                  if (quote.isAvailable && AuthService.enabled)
+                    const NoteBox(text: 'Verified drivers with a matching vehicle can see this request.')
+                  else if (quote.isAvailable && drivers == 0)
                     NoteBox(
                       text: 'No verified $driverType driver is registered yet. Your request will wait.',
                       icon: Icons.warning_amber_rounded,
@@ -341,9 +416,9 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
                 ],
                 const SizedBox(height: 20),
                 PrimaryButton(
-                  label: 'Send request',
+                  label: _sending ? 'Sending…' : 'Send request',
                   icon: Icons.send,
-                  onPressed: (quote != null && !quote.isAvailable) ? null : _submit,
+                  onPressed: _sending ? null : _submit,
                 ),
               ],
             ),
