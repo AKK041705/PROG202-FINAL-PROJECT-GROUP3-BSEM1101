@@ -40,13 +40,13 @@ class StarSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
       children: [
         for (var i = 1; i <= 5; i++)
           IconButton(
             tooltip: '$i star${i == 1 ? '' : 's'}',
-            iconSize: 42,
+            iconSize: 32,
             onPressed: () => onChanged(i),
             icon: Icon(i <= rating ? Icons.star : Icons.star_border, color: _starColor),
           ),
