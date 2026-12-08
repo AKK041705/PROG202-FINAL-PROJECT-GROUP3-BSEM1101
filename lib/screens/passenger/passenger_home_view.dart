@@ -1,3 +1,6 @@
+import '../common/live_rides_view.dart';
+import '../../services/auth_service.dart';
+import '../../services/trip_sync.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -8,6 +11,7 @@ import '../../models/models.dart';
 import '../../services/currency_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/app_buttons.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/fare_tile.dart';
 import '../../widgets/request_card.dart';
@@ -33,23 +37,27 @@ class PassengerHomeView extends StatelessWidget {
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
-        final user = state.currentUser!;
-        final unread = state.unreadCount(user.username);
+        final user = state.currentUser;
+        if (user == null) return const SizedBox.shrink();
+        final unread = AuthService.enabled ? TripSync.instance.unread : state.unreadCount(user.username);
         final mine = state.requestsOfPassenger(user.username);
         final activeList = mine.where((r) => r.status.isActive).toList();
-        final active = activeList.length;
-        final completed = mine.where((r) => r.status == RequestStatus.completed).length;
-        final reports = state.reportsOfPassenger(user.username).length;
+        final rides = TripSync.instance.boards['passenger'] ?? [];
+        final active = AuthService.enabled ? rides.where((r)=> r['expired']!=true && !['cancelled','completed'].contains(r['status'])).length : activeList.length;
+        final completed = AuthService.enabled ? (TripSync.instance.boards['passenger'] ?? []).where((r)=>r['status']=='completed').length : mine.where((r) => r.status == RequestStatus.completed).length;
+        final reports = AuthService.enabled ? (TripSync.instance.boards['reports']?.length ?? 0) : state.reportsOfPassenger(user.username).length;
         final currency = AppPreferences.instance.currency;
 
         return ResponsiveBody(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (AuthService.enabled && TripSync.instance.error != null)
+                TextButton(onPressed: TripSync.instance.refresh, child: Text(TripSync.instance.error!)),
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: AppColors.green,
+                  color: AppColors.greenDark,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Column(
@@ -73,7 +81,24 @@ class PassengerHomeView extends StatelessWidget {
                   ],
                 ),
               ),
-              if (activeList.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              PrimaryButton(
+                label: 'Request a ride',
+                icon: Icons.directions_car,
+                onPressed: () => Navigator.pushNamed(context, AppRoutes.requestTransport),
+              ),
+              const SizedBox(height: 8),
+              SecondaryButton(
+                label: 'Compare fares',
+                icon: Icons.compare_arrows,
+                onPressed: () => Navigator.pushNamed(context, AppRoutes.compare),
+              ),
+              if (AuthService.enabled && rides.isNotEmpty) ListTile(
+                leading:const Icon(Icons.route_outlined), title:Text("${rides.first['pickup']} → ${rides.first['destination']}"),
+                subtitle:Text("${rides.first['code']} · ${rides.first['status'].toString().replaceAll('_',' ')}"),
+                trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context, MaterialPageRoute<void>(
+                  builder:(_)=>Scaffold(appBar:AppBar(title:const Text('Latest ride')),body:LiveRidesView(board:'passenger',selectedId:rides.first['id']))))),
+              if (!AuthService.enabled && activeList.isNotEmpty) ...[
                 const SectionTitle('Current trip'),
                 AppCard(
                   onTap: () => Navigator.pushNamed(context, AppRoutes.requestDetails, arguments: activeList.first.id),
@@ -151,16 +176,6 @@ class PassengerHomeView extends StatelessWidget {
                 ),
                 children: [
                   ActionTile(
-                    label: 'Request a ride',
-                    icon: Icons.directions_car,
-                    onTap: () => Navigator.pushNamed(context, AppRoutes.requestTransport),
-                  ),
-                  ActionTile(
-                    label: 'Compare fares',
-                    icon: Icons.compare_arrows,
-                    onTap: () => Navigator.pushNamed(context, AppRoutes.compare),
-                  ),
-                  ActionTile(
                     label: 'My requests',
                     icon: Icons.list_alt,
                     onTap: () => onOpenTab(2),
@@ -190,7 +205,7 @@ class PassengerHomeView extends StatelessWidget {
               ),
               const SectionTitle('Popular routes'),
               for (final route in _popular) _popularRoute(context, state, route, currency),
-              const SectionTitle('Latest request'),
+              if (!AuthService.enabled) ...[const SectionTitle('Latest request'),
               if (mine.isEmpty)
                 const EmptyState(
                   icon: Icons.directions_car_outlined,
@@ -201,7 +216,7 @@ class PassengerHomeView extends StatelessWidget {
                 RequestCard(
                   request: mine.first,
                   onTap: () => Navigator.pushNamed(context, AppRoutes.requestDetails, arguments: mine.first.id),
-                ),
+                ),],
             ],
           ),
         );
