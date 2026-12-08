@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
 import '../core/app_routes.dart';
+import '../core/session.dart';
+import '../services/auth_service.dart';
+import '../core/ui_helpers.dart';
 import '../widgets/logo_widgets.dart';
 
 /// First screen. The logo animates (rings pulse, the tile spins in, a vehicle
@@ -47,10 +50,25 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     });
   }
 
-  void _goNext() {
+  Future<void> _goNext() async {
     if (_left || !mounted) return;
     _left = true;
-    Navigator.pushReplacementNamed(context, AppRoutes.welcome);
+    var route = AppRoutes.welcome;
+    if (AuthService.enabled) {
+      try {
+        final user = await Session.auth.restore();
+        if (!mounted) return;
+        if (user != null) {
+          Session.afterLogin(user);
+          route = Session.dashboard(user);
+        }
+      } catch (_) {
+        if (!mounted) return;
+        showMessage(context, 'Could not restore your profile. Sign in again.', error: true);
+        route = AppRoutes.login;
+      }
+    }
+    if (mounted) Navigator.pushReplacementNamed(context, route);
   }
 
   @override
