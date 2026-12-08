@@ -1,3 +1,6 @@
+import '../../core/session.dart';
+import '../../services/auth_service.dart';
+import '../../services/trip_sync.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -15,7 +18,11 @@ import '../../widgets/place_picker_field.dart';
 import '../../widgets/responsive_body.dart';
 
 class ReportFareScreen extends StatefulWidget {
-  const ReportFareScreen({super.key});
+  const ReportFareScreen({super.key, this.pickup, this.destination, this.mode});
+
+  final String? pickup;
+  final String? destination;
+  final String? mode;
 
   @override
   State<ReportFareScreen> createState() => _ReportFareScreenState();
@@ -26,9 +33,9 @@ class _ReportFareScreenState extends State<ReportFareScreen> {
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
 
-  String? _pickup;
-  String? _destination;
-  String? _mode;
+  late String? _pickup = widget.pickup;
+  late String? _destination = widget.destination;
+  late String? _mode = widget.mode;
 
   @override
   void dispose() {
@@ -37,10 +44,34 @@ class _ReportFareScreenState extends State<ReportFareScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  bool _sending=false;
+  Future<void> _submit() async {
+    if (_sending) return;
     if (!_formKey.currentState!.validate()) return;
     final state = AppState.instance;
+    if (_pickup == _destination) {
+      showMessage(context, 'Choose two different places for this journey.', error: true);
+      return;
+    }
     final quote = state.quote(_mode!, _pickup!, _destination!);
+    if (AuthService.enabled) {
+      setState(()=>_sending=true);
+      try {
+        final client=Session.auth.client;
+        final places=await client.from('places').select('place_id,name').inFilter('name',[_pickup!,_destination!]);
+        int id(String name)=>places.singleWhere((p)=>p['name']==name)['place_id'] as int;
+        await client.from('fare_reports').insert({'passenger_id':client.auth.currentUser!.id,
+          'pickup_place_id':id(_pickup!),'destination_place_id':id(_destination!), 'mode_name':_mode,
+          'reported_amount_nle':double.parse(_amountController.text.trim()),'note':_noteController.text.trim(),
+          'system_fare_text':FareService.amountText(quote)});
+        if(!mounted) return;
+        showMessage(context,'Fare report sent for review.');
+        Navigator.pop(context);
+        await TripSync.instance.refresh();
+      } catch (_) {if(mounted) showMessage(context,'Could not confirm the report. Check My reports before retrying.',error:true);}
+      finally {if(mounted) setState(()=>_sending=false);}
+      return;
+    }
     final report = state.submitReport(
       from: _pickup!,
       to: _destination!,
@@ -121,7 +152,7 @@ class _ReportFareScreenState extends State<ReportFareScreen> {
                   _Comparison(quote: quote, reported: amount),
                 ],
                 const SizedBox(height: 20),
-                PrimaryButton(label: 'Send report', icon: Icons.send, onPressed: _submit),
+                PrimaryButton(label: 'Send report', icon: Icons.send, onPressed: _sending ? null : _submit),
               ],
             ),
           ),
