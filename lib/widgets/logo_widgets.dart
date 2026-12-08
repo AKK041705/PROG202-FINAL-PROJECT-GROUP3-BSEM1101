@@ -137,11 +137,11 @@ class LogoMarkPainter extends CustomPainter {
   @override
   bool shouldRepaint(LogoMarkPainter old) =>
       old.tile != tile ||
-      old.road != road ||
-      old.pin != pin ||
-      old.ripple != ripple ||
-      old.rotation != rotation ||
-      old.vehicle != vehicle;
+          old.road != road ||
+          old.pin != pin ||
+          old.ripple != ripple ||
+          old.rotation != rotation ||
+          old.vehicle != vehicle;
 }
 
 /// Convenience: a fully drawn logo mark of a given size.
