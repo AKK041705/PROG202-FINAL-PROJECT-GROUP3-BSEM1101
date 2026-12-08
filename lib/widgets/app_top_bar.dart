@@ -20,7 +20,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
       ),
-      backgroundColor: AppColors.green,
+      backgroundColor: AppColors.greenDark,
       foregroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       elevation: 0,

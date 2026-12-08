@@ -82,7 +82,13 @@ class AppDrawer extends StatelessWidget {
                   confirmLabel: 'Log out',
                 );
                 if (!ok) return;
-                Session.logout();
+                try {
+                    await Session.logout();
+                  } catch (_) {
+                    if (context.mounted) showMessage(context, 'Could not log out. Please retry.', error: true);
+                    return;
+                  }
+                  if (!navigator.mounted) return;
                 navigator.pushNamedAndRemoveUntil(AppRoutes.welcome, (route) => false);
               },
             ),
