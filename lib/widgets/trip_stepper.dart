@@ -74,7 +74,7 @@ class TripStepper extends StatelessWidget {
   }
 
   Widget _dot(int index, int current) {
-    final done = index < current;
+    final done = index < current || status == RequestStatus.completed;
     final active = index == current;
     return Container(
       width: 24,

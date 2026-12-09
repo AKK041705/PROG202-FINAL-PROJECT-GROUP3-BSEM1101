@@ -9,7 +9,7 @@ select p.proname as operation, pg_get_function_identity_arguments(p.oid) as argu
  has_function_privilege('anon',p.oid,'EXECUTE') as guest_access,
  has_function_privilege('authenticated',p.oid,'EXECUTE') as signed_in_access
 from pg_proc p join pg_namespace s on s.oid=p.pronamespace
-where s.nspname='public' and p.proname in ('trip_board','trip_inbox','published_fares','edit_published_fare','record_trip_payment','admin_overview')
+where s.nspname='public' and p.proname in ('trip_board','trip_inbox','published_fares','edit_published_fare','record_trip_payment','confirm_trip_payment','admin_overview')
 order by 1;
 select trigger_name,event_object_table,event_manipulation from information_schema.triggers
 where trigger_name in ('audit_transport_request_changes','send_trip_alert','driver_verified_notice','check_published_quote')

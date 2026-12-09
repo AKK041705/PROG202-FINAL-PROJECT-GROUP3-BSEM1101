@@ -82,7 +82,7 @@ language sql stable security definer set search_path='' as $$
  'phone',case when r.status in ('confirmed','awaiting_passenger') and auth.uid() in (r.driver_id,r.passenger_id)
  then case when auth.uid()=r.driver_id then p.phone else d.phone end end,
  'lat',pos.lat,'lng',pos.lng,'observed_at',pos.observed_at,'amount',coalesce(pay.amount,r.pay_amount,r.fare_total_nle),
- 'currency',r.pay_currency,'paid',pay.method,'paid_at',pay.paid_at)
+ 'currency',r.pay_currency,'paid',pay.method,'payment_status',pay.status,'paid_at',pay.paid_at)
  from public.ride_board(board) b join public.transport_requests r on r.request_id=b.id
  join public.profiles p on p.id=r.passenger_id left join public.profiles d on d.id=r.driver_id
  left join public.trip_positions pos on pos.request_id=r.request_id and r.status='confirmed'
@@ -132,6 +132,19 @@ begin
  if new.status in ('completed','cancelled') then delete from public.trip_positions where request_id=new.request_id; end if;
  return new;
 end $$;
+
+create or replace function public.payment_status_alert() returns trigger language plpgsql security definer set search_path='' as $$
+declare passenger uuid;
+begin
+ if new.status='confirmed' and old.status is distinct from new.status then
+   select r.passenger_id into strict passenger from public.transport_requests r where r.request_id=new.request_id;
+   insert into public.notifications(recipient_id,message,request_id)
+   values(passenger,'Payment confirmed by your driver · REQ-'||new.request_id,new.request_id);
+ end if;
+ return new;
+end $$;
+drop trigger if exists payment_status_alert on public.payments;
+create trigger payment_status_alert after update of status on public.payments for each row execute function public.payment_status_alert();
 drop trigger if exists send_trip_alert on public.transport_requests;
 create trigger send_trip_alert after insert or update on public.transport_requests for each row execute function public.trip_alert();
 
@@ -146,9 +159,26 @@ begin
  select * into strict r from public.transport_requests where request_id=ride and passenger_id=auth.uid() and status='completed'
  and exists(select 1 from public.profiles where id=auth.uid() and not is_suspended) for update;
  if r.pay_amount is null and r.fare_total_nle is null and (agreed is null or agreed <= 0) then raise exception 'Enter the fare agreed with the driver.'; end if;
+ if choice not in ('Cash to driver','Mobile money (demo)','Card (demo)') then raise exception 'Unsupported payment method.'; end if;
  insert into public.payments(request_id,method,currency,amount,status)
- values(ride,choice,r.pay_currency,coalesce(r.pay_amount,r.fare_total_nle,agreed),case when choice='Cash to driver' then 'cash reported by passenger' else 'approved (demo)' end)
+ values(ride,choice,r.pay_currency,coalesce(r.pay_amount,r.fare_total_nle,agreed),
+   case when choice in ('Cash to driver','Mobile money (demo)') then 'reported; awaiting driver confirmation' else 'demo only; not charged' end)
  on conflict(request_id) do nothing;
+end $$;
+
+-- External payments require the assigned driver to confirm receipt. This RPC
+-- is idempotent and only changes a passenger-reported payment once.
+create or replace function public.confirm_trip_payment(ride bigint) returns void language plpgsql security definer set search_path='' as $$
+declare current_payment_status text;
+begin
+ select p.status into strict current_payment_status
+ from public.transport_requests r join public.payments p on p.request_id=r.request_id
+ where r.request_id=ride and r.driver_id=auth.uid() and r.status='completed'
+ and exists(select 1 from public.profiles where id=auth.uid() and role='driver' and not is_suspended)
+ for update of r,p;
+ if current_payment_status='confirmed' then return; end if;
+ if current_payment_status<>'reported; awaiting driver confirmation' then raise exception 'This payment cannot be confirmed.'; end if;
+ update public.payments set status='confirmed' where request_id=ride and status='reported; awaiting driver confirmation';
 end $$;
 
 create or replace function public.published_fares() returns table(id bigint,mode text,origin text,destination text,amount numeric,kind text,source text)
@@ -172,8 +202,8 @@ begin
 end $$;
 revoke all on function public.published_fares() from public;
 grant execute on function public.published_fares() to anon, authenticated;
-revoke all on function public.profile_photo(text),public.save_photo(text),public.driver_directory(text),public.trip_board(text),public.trip_inbox(),public.start_trip(bigint),public.record_trip_payment(bigint,text,numeric),public.share_trip_position(bigint,double precision,double precision),public.edit_published_fare(bigint,text,text,text,numeric,boolean) from public,anon;
-grant execute on function public.profile_photo(text),public.save_photo(text),public.driver_directory(text),public.trip_board(text),public.trip_inbox(),public.start_trip(bigint),public.record_trip_payment(bigint,text,numeric),public.share_trip_position(bigint,double precision,double precision),public.edit_published_fare(bigint,text,text,text,numeric,boolean) to authenticated;
+revoke all on function public.profile_photo(text),public.save_photo(text),public.driver_directory(text),public.trip_board(text),public.trip_inbox(),public.start_trip(bigint),public.record_trip_payment(bigint,text,numeric),public.confirm_trip_payment(bigint),public.share_trip_position(bigint,double precision,double precision),public.edit_published_fare(bigint,text,text,text,numeric,boolean) from public,anon;
+grant execute on function public.profile_photo(text),public.save_photo(text),public.driver_directory(text),public.trip_board(text),public.trip_inbox(),public.start_trip(bigint),public.record_trip_payment(bigint,text,numeric),public.confirm_trip_payment(bigint),public.share_trip_position(bigint,double precision,double precision),public.edit_published_fare(bigint,text,text,text,numeric,boolean) to authenticated;
 create or replace function public.live_reports() returns table(id bigint,origin text,destination text,mode text,amount numeric,note text,status text,response text)
 language sql stable security invoker set search_path='' as $$
  select r.report_id,a.name,b.name,r.mode_name,r.reported_amount_nle,r.note,r.status::text,r.admin_response

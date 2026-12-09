@@ -1,5 +1,21 @@
 # Salone Transport Hub (Flutter Mobile App) 🚗
 
+## Running the Supabase build
+
+Use the Supabase project URL and its publishable key as Flutter build defines. For the existing group database with scripts 01 through 06 installed, apply `database/07_trip_services.sql` once. Run `database/08_verify_trip_services.sql` to inspect policies, RPC grants, triggers and recent audit activity. For a new project, run the numbered schema and migration files in order.
+
+```powershell
+flutter pub get
+flutter run --dart-define=SUPABASE_URL=<project-url> --dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+```
+
+The connected build supports email authentication, matching rides, driver approval, shared profiles, foreground in-app notifications, ride payment records and reviews, fare reports and administrator fare management. Cash and external mobile-money transfers are recorded as **reported** until the assigned driver confirms receipt; the payment record is unique per trip and confirmation is idempotent. Card remains a demonstration record only. No payment gateway moves money. GPS sharing is driver-only, requires permission, runs while the app is open during a confirmed trip, and pauses in the background. Passenger location sharing and two-device tracking have not been implemented or verified. See the project report and ERD in `docs/`.
+
+## Assignment 2 prototype
+
+The following walkthrough documents the earlier classroom prototype and its demonstration accounts. Launch without the two Supabase defines to use that mode.
+
+
 A Flutter mobile application prototype designed to help people in Sierra Leone explore transportation options, compare fares, request rides and manage transportation activities.
 
 **Project Domain:** Transportation and Public Services  
@@ -419,7 +435,7 @@ The following rules apply:
 1. The amount in the selected currency is calculated using indicative exchange rates and displayed before the request is sent.
 2. A payment in another currency is recorded in that currency and is not converted back into leones by the application.
 3. The administrator dashboard displays expected payments separately for each currency.
-4. The prototype does not process real payments.
+4. The prototype does not process real payments. Cash/mobile-money reports require driver confirmation; the card option is demo-only.
 
 Accepting foreign currency in Sierra Leone must follow Bank of Sierra Leone rules, which should be checked before any real-world use.
 

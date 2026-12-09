@@ -1,3 +1,5 @@
+import '../../services/auth_service.dart';
+import '../../services/trip_sync.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -20,20 +22,23 @@ class DriverHomeView extends StatelessWidget {
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
-        final driver = state.currentUser!;
-        final incoming = state.incomingFor(driver).length;
+        final driver = state.currentUser;
+        if (driver == null) return const SizedBox.shrink();
+        final incoming = AuthService.enabled ? (TripSync.instance.boards['incoming']?.length ?? 0) : state.incomingFor(driver).length;
         final trips = state.tripsOfDriver(driver.username);
         final active = trips.where((t) => t.status == RequestStatus.confirmed || t.status == RequestStatus.awaitingPassenger).toList();
-        final completed = trips.where((t) => t.status == RequestStatus.completed).length;
-        final unread = state.unreadCount(driver.username);
+        final completed = AuthService.enabled ? (TripSync.instance.boards['trips'] ?? []).where((r)=>r['status']=='completed').length : trips.where((t) => t.status == RequestStatus.completed).length;
+        final unread = AuthService.enabled ? TripSync.instance.unread : state.unreadCount(driver.username);
 
         return ResponsiveBody(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (AuthService.enabled && TripSync.instance.error != null)
+                TextButton(onPressed: TripSync.instance.refresh, child: Text(TripSync.instance.error!)),
               Container(
                 padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(18)),
+                decoration: BoxDecoration(color: AppColors.greenDark, borderRadius: BorderRadius.circular(18)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -69,11 +74,18 @@ class DriverHomeView extends StatelessWidget {
                 children: [
                   Expanded(child: MiniStat(label: 'New requests', value: '$incoming', icon: Icons.inbox_outlined)),
                   const SizedBox(width: 10),
-                  Expanded(child: MiniStat(label: 'Active trips', value: '${active.length}', icon: Icons.route_outlined)),
+                  Expanded(child: MiniStat(label: 'Active trips', value: AuthService.enabled ? '${(TripSync.instance.boards['trips'] ?? []).where((r)=> !['completed','cancelled'].contains(r['status'])).length}' : '${active.length}', icon: Icons.route_outlined)),
                   const SizedBox(width: 10),
                   Expanded(child: MiniStat(label: 'Completed', value: '$completed', icon: Icons.flag_circle_outlined)),
                 ],
               ),
+              if (!AuthService.enabled && active.isNotEmpty) ...[
+                const SectionTitle('Next trip'),
+                RequestCard(
+                  request: active.first,
+                  onTap: () => Navigator.pushNamed(context, AppRoutes.requestDetails, arguments: active.first.id),
+                ),
+              ],
               const SectionTitle('Quick actions'),
               GridView(
                 shrinkWrap: true,
@@ -105,17 +117,11 @@ class DriverHomeView extends StatelessWidget {
                   ),
                 ],
               ),
-              const SectionTitle('Next trip'),
-              if (active.isEmpty)
+              if (!AuthService.enabled && active.isEmpty)
                 const EmptyState(
                   icon: Icons.route_outlined,
                   title: 'No active trips',
-                  message: 'Accept a request and your trip will appear here.',
-                )
-              else
-                RequestCard(
-                  request: active.first,
-                  onTap: () => Navigator.pushNamed(context, AppRoutes.requestDetails, arguments: active.first.id),
+                  message: 'Accepted trips appear here.',
                 ),
             ],
           ),

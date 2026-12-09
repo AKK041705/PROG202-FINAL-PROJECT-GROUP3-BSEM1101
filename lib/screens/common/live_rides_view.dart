@@ -64,7 +64,9 @@ class _LiveRidesViewState extends State<LiveRidesView> {
     setState(()=>_busy.add(id));
     try {
       await Session.auth.client.rpc('record_trip_payment',params:{'ride':id,'choice':method,'agreed':agreed});
-      if(mounted) showMessage(context,'Payment recorded. Your receipt is in trip history.');
+      if(mounted) showMessage(context,method=='Card (demo)'
+        ? 'Demo payment record saved. No charge was made.'
+        : 'Payment reported. It will show as confirmed after your driver verifies receipt.');
     } catch (_) {
       if(mounted) showMessage(context,'Could not confirm payment. Refresh the trip before retrying.',error:true);
     } finally { if(mounted) setState(()=>_busy.remove(id)); await _refresh(); }
@@ -172,9 +174,12 @@ class _LiveRidesViewState extends State<LiveRidesView> {
         if(row['lat']!=null) TextButton.icon(icon:const Icon(Icons.map_outlined),
           label:Text('Last shared position · ${DateTime.parse(row['observed_at']).toLocal().toString().split('.').first}'),
           onPressed:()=>_open(Uri.https('www.google.com','/maps/search/',{'api':'1','query':"${row['lat']},${row['lng']}"}))),
-        if(status=='completed' && row['paid']!=null) ListTile(
-          leading:const Icon(Icons.receipt_long),title:Text('Receipt · ${row['code']}'),
-          subtitle:Text("${row['paid']} · ${row['currency']} ${row['amount']}")),
+        if(status=='completed' && widget.board=='passenger' && row['paid']!=null) ListTile(
+          leading:const Icon(Icons.receipt_long),title:Text('Payment · ${row['code']}'),
+          subtitle:Text("${row['payment_status'] ?? 'status unavailable'} · ${row['paid']} · ${row['currency']} ${row['amount']}")),
+        if(status=='completed' && widget.board=='trips' && row['paid']!=null && row['payment_status']=='reported; awaiting driver confirmation')
+          TextButton.icon(icon:const Icon(Icons.verified_outlined),label:const Text('Confirm payment received'),
+            onPressed:_busy.contains(id) ? null : ()=>_confirmPayment(id)),
         if(status=='completed' && widget.board=='passenger' && row['paid']==null)
           TextButton.icon(icon:const Icon(Icons.payments_outlined),label:Text(row['amount']==null ? 'Record agreed fare' : "Record payment · ${row['currency']} ${row['amount']}"),
             onPressed:_busy.contains(id) ? null : ()=>_pay(id,row)),
@@ -200,5 +205,20 @@ class _LiveRidesViewState extends State<LiveRidesView> {
           }, child: Text(action.value))]),
       ],
     ));
+  }
+
+  Future<void> _confirmPayment(int id) async {
+    final okay=await confirmAction(context,title:'Confirm payment received',
+      message:'Confirm that you received the reported fare from this passenger.',confirmLabel:'Confirm receipt');
+    if(!okay || !mounted || _busy.contains(id)) return;
+    setState(()=>_busy.add(id));
+    try {
+      await Session.auth.client.rpc('confirm_trip_payment',params:{'ride':id});
+      if(mounted) showMessage(context,'Payment receipt confirmed.');
+    } on PostgrestException catch(e) {
+      if(mounted) showMessage(context,e.message,error:true);
+    } catch (_) {
+      if(mounted) showMessage(context,'Could not confirm payment. Refresh the trip before retrying.',error:true);
+    } finally { if(mounted) setState(()=>_busy.remove(id)); await _refresh(); }
   }
 }
