@@ -1,3 +1,5 @@
+import 'live_admin_list.dart';
+import '../../services/auth_service.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -22,6 +24,8 @@ class AdminRequestsScreen extends StatefulWidget {
 class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
   late String _filter = widget.initialFilter ?? 'All';
 
+  String _query = '';
+
   static const List<String> _filters = [
     'All',
     'Pending',
@@ -33,6 +37,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (AuthService.enabled) return LiveAdminList(initialFilter:widget.initialFilter);
     final state = AppState.instance;
     return Scaffold(
       appBar: AppTopBar(title: _filter == 'All' ? 'All requests' : '$_filter requests'),
@@ -42,13 +47,21 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           builder: (context, _) {
             final items = state.requests.reversed
                 .where((r) => _filter == 'All' || r.status.label == _filter)
+                .where((r) => [r.id, r.pickup, r.destination, r.mode, r.passenger,
+                    state.findUser(r.passenger)?.name ?? ''].any((s) => s.toLowerCase().contains(_query)))
                 .toList();
             return ResponsiveBody(
               scroll: false,
               child: Column(
                 children: [
+                  TextField(
+                    decoration: const InputDecoration(labelText: 'Search trips',
+                        hintText: 'Route, passenger or request ID', prefixIcon: Icon(Icons.search)),
+                    onChanged: (text) => setState(() => _query = text.trim().toLowerCase()),
+                  ),
+                  const SizedBox(height: 8),
                   SizedBox(
-                    height: 44,
+                    height: 48,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       children: [
@@ -78,7 +91,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         ? const EmptyState(
                             icon: Icons.inbox_outlined,
                             title: 'Nothing here',
-                            message: 'No requests match this filter.',
+                            message: 'Try a different search or trip status.',
                           )
                         : ListView(
                             children: [

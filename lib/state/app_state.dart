@@ -1,3 +1,4 @@
+import '../services/auth_service.dart';
 import 'package:flutter/foundation.dart';
 
 import '../data/fare_service.dart';
@@ -11,6 +12,7 @@ import '../models/models.dart';
 /// Screens listen to this object and rebuild when it changes.
 class AppState extends ChangeNotifier {
   AppState._() {
+    if (AuthService.enabled) return;
     _seedUsers();
     _seedDemoData();
   }
@@ -561,7 +563,11 @@ class AppState extends ChangeNotifier {
       }
     }
 
-    if (target != null) {
+    if (target != null && !target.matches(from, to)) {
+      final index = tariffs.indexOf(target);
+      tariffs[index] = Tariff(mode: mode, from: from, to: to, fare: fare,
+          type: target.type, source: 'Administrator update');
+    } else if (target != null) {
       target.fare = fare;
       target.source = 'Administrator update';
     } else {
@@ -581,6 +587,14 @@ class AppState extends ChangeNotifier {
       'Fare update: $mode $from <-> $to is now ${FareService.money(fare)}.',
     );
     notifyListeners();
+  }
+
+  bool removeRouteFare(Tariff tariff) {
+    if (currentUser?.role != UserRole.administrator || tariff.isFlat) return false;
+    if (!tariffs.remove(tariff)) return false;
+    notifyRole(UserRole.passenger, 'Fare removed: ${tariff.mode}, ${tariff.from} to ${tariff.to}.');
+    notifyListeners();
+    return true;
   }
 
   void updateFlatFare(Tariff flat, double fare) {

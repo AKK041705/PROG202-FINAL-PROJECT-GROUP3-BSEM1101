@@ -129,7 +129,7 @@ class _RouteLocationPickerFieldState extends State<RouteLocationPickerField> {
 
   bool _isListedName(String value) => kPlaces.any(
         (place) => place.name.toLowerCase() == value.trim().toLowerCase(),
-      );
+  );
 
   void _notifyCustomChange() {
     final name = _customNameController.text.trim();
@@ -174,6 +174,7 @@ class _RouteLocationPickerFieldState extends State<RouteLocationPickerField> {
           label: 'Custom ${widget.label.toLowerCase()} name',
           icon: widget.icon,
           hint: 'Enter the place name',
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           onChanged: (_) => _notifyCustomChange(),
           validator: (value) {
             final name = value?.trim() ?? '';
@@ -198,8 +199,16 @@ class _RouteLocationPickerFieldState extends State<RouteLocationPickerField> {
           alignment: Alignment.centerLeft,
           child: TextButton(
             onPressed: () {
+              final typed = _customNameController.text.trim().toLowerCase();
+              String? listed;
+              for (final place in kPlaces) {
+                if (place.name.toLowerCase() == typed) {
+                  listed = place.name;
+                  break;
+                }
+              }
               setState(() => _isCustom = false);
-              widget.onChanged(null);
+              widget.onChanged(listed == null ? null : RouteLocation.listed(listed));
             },
             child: Text(
               'Choose a listed ${widget.label.toLowerCase()} instead',

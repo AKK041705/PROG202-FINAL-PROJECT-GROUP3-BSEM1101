@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
+import '../../models/models.dart';
+import '../admin/admin_fares_view.dart';
 import '../../core/app_palette.dart';
 import '../../core/app_preferences.dart';
 import '../../services/currency_service.dart';
@@ -22,6 +24,7 @@ class SettingsScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: prefs,
       builder: (context, _) {
+        final user = AppState.instance.currentUser;
         final example = CurrencyService.secondary(12.0, prefs.currency);
         return Scaffold(
           appBar: const AppTopBar(title: 'Settings'),
@@ -30,12 +33,35 @@ class SettingsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  NoteBox(
-                    text: AppState.instance.currentUser == null
-                        ? 'You are not logged in. These choices apply until you log in. After that your own saved settings are used.'
-                        : 'These settings are saved for your account only. Other people keep their own theme and currency.',
-                    icon: Icons.person_outline,
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      backgroundColor: AppColors.greenTint,
+                      child: Icon(Icons.person_outline, color: AppColors.textPrimary),
+                    ),
+                    title: Text(user?.name ?? 'Guest'),
+                    subtitle: Text(user == null
+                        ? 'Preferences apply until you sign in.'
+                        : 'Personal preferences for this demo session.'),
                   ),
+                  if (user?.role == UserRole.administrator) ...[
+                    const SectionTitle('Platform settings'),
+                    AppCard(
+                      padding: EdgeInsets.zero,
+                      child: ListTile(
+                        leading: const Icon(Icons.payments_outlined),
+                        title: const Text('Manage published fares'),
+                        subtitle: const Text('Edit the fares passengers see for each transport mode.'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => const Scaffold(
+                            appBar: AppTopBar(title: 'Manage published fares'),
+                            body: SafeArea(child: AdminFaresView()),
+                          ),
+                        )),
+                      ),
+                    ),
+                  ],
                   const SectionTitle('Appearance'),
                   AppCard(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -87,7 +113,7 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Visiting from overseas? Choose your currency to see an approximate price next to every fare in leones (NLe).',
+                          'Choose a currency to show an estimate alongside fares in leones.',
                           style: TextStyle(color: AppColors.textSecondary, height: 1.35),
                         ),
                         const SizedBox(height: 12),
@@ -99,7 +125,7 @@ class SettingsScreen extends StatelessWidget {
                               ChoiceChip(
                                 label: Text(code == 'NLe' ? 'NLe only' : CurrencyService.label(code)),
                                 selected: prefs.currency == code,
-                                selectedColor: AppColors.green,
+                                selectedColor: AppColors.greenDark,
                                 backgroundColor: AppColors.surface,
                                 side: BorderSide(color: AppColors.border),
                                 labelStyle: TextStyle(
@@ -114,8 +140,8 @@ class SettingsScreen extends StatelessWidget {
                         const SizedBox(height: 14),
                         Text(
                           example == null
-                              ? 'Example: NLe 12.0 (leones only)'
-                              : 'Example: NLe 12.0, $example',
+                              ? 'Fare preview · NLe 12.0'
+                              : 'Fare preview · NLe 12.0 ($example)',
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ],
@@ -123,35 +149,28 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   SecondaryButton(
-                    label: 'Restore defaults',
+                    label: 'Restore personal defaults',
                     icon: Icons.restart_alt,
                     onPressed: () async {
                       final ok = await confirmAction(
                         context,
-                        title: 'Restore defaults?',
-                        message: 'This switches back to light mode, the green accent and your own currency.',
+                        title: 'Restore personal defaults?',
+                        message: 'Use light mode, a green accent and ${user?.homeCurrency ?? 'NLe'} for displayed fares?',
                         confirmLabel: 'Restore',
                       );
                       if (!ok || !context.mounted) return;
                       prefs.restoreDefaults();
-                      showMessage(context, 'Default theme restored.');
+                      showMessage(context, 'Appearance and currency restored.');
                     },
                   ),
                   const SizedBox(height: 12),
-                  NoteBox(
-                    text: 'Prices are always set in leones (NLe). When you request a ride you can choose to pay in '
-                        'any accepted currency: ${CurrencyService.acceptedPayments.join(', ')}. A payment in another '
-                        'currency is recorded in that currency and is not converted to leones by this app.',
-                    icon: Icons.account_balance_wallet_outlined,
-                  ),
-                  const SizedBox(height: 12),
-                  NoteBox(
-                    text: 'Exchange rates are Bank of Sierra Leone reference rates of '
-                        '${CurrencyService.ratesDate}. They are indicative only and change every day, '
-                        'so confirm the real rate at a bank or exchange bureau.',
-                    icon: Icons.currency_exchange,
-                    color: AppColors.amber,
-                    background: AppColors.amberTint,
+                  ExpansionTile(
+                    title: const Text('About currency estimates'),
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    children: [
+                      Text('Fare estimates use reference rates dated ${CurrencyService.ratesDate}. '
+                          'The currency you choose at checkout is recorded on the receipt.'),
+                    ],
                   ),
                 ],
               ),

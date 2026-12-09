@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
+import '../../services/auth_service.dart';
+import '../common/live_rides_view.dart';
 import '../../core/app_routes.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
@@ -14,6 +16,7 @@ class MyRequestsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AuthService.enabled) return const LiveRidesView(board: 'passenger');
     final state = AppState.instance;
     return DefaultTabController(
       length: 2,

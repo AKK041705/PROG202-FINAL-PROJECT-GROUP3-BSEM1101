@@ -1,6 +1,9 @@
+import '../../services/auth_service.dart';
+import '../common/live_driver_directory.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
+import '../../widgets/driver_portrait.dart';
 import '../../core/app_routes.dart';
 import '../../core/ui_helpers.dart';
 import '../../data/fare_service.dart';
@@ -9,7 +12,6 @@ import '../../state/app_state.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/common_widgets.dart';
-import '../../widgets/fare_tile.dart';
 import '../../widgets/rating_widgets.dart';
 import '../../widgets/responsive_body.dart';
 
@@ -68,6 +70,7 @@ class _DriversScreenState extends State<DriversScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (AuthService.enabled) return const LiveDriverDirectory();
     final state = AppState.instance;
     return Scaffold(
       appBar: const AppTopBar(title: 'Find drivers'),
@@ -185,11 +188,7 @@ class _DriversScreenState extends State<DriversScreen> {
       onTap: () => Navigator.pushNamed(context, AppRoutes.driverProfile, arguments: d.username),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: AppColors.green,
-            child: Icon(modeIcon(d.driverType ?? ''), color: Colors.white),
-          ),
+          DriverPortrait(d, radius: 24),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

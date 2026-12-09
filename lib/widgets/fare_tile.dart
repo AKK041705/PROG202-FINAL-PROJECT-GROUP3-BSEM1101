@@ -52,16 +52,18 @@ class SourceTag extends StatelessWidget {
 
 /// One row on the fares screen: mode, fare, fare type and source.
 class FareTile extends StatelessWidget {
-  const FareTile({super.key, required this.mode, required this.quote});
+  const FareTile({super.key, required this.mode, required this.quote, this.onTap});
 
   final String mode;
   final FareQuote quote;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final available = quote.isAvailable;
     final other = CurrencyService.secondary(quote.amount, AppPreferences.instance.currency);
     return AppCard(
+      onTap: onTap,
       margin: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
@@ -134,16 +136,18 @@ class FareTile extends StatelessWidget {
 
 /// Compact card used in the compare grid.
 class CompareCard extends StatelessWidget {
-  const CompareCard({super.key, required this.mode, required this.quote});
+  const CompareCard({super.key, required this.mode, required this.quote, this.onTap});
 
   final String mode;
   final FareQuote quote;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final available = quote.isAvailable;
     final other = CurrencyService.secondary(quote.amount, AppPreferences.instance.currency);
     return AppCard(
+      onTap: onTap,
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

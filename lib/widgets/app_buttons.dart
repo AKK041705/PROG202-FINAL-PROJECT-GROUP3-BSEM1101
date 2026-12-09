@@ -19,9 +19,14 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final background = color ?? AppColors.green;
+    // Choose whichever label color gives the higher contrast ratio.
+    final foreground = background.computeLuminance() > 0.179
+        ? Colors.black
+        : Colors.white;
     final style = FilledButton.styleFrom(
-      backgroundColor: color ?? AppColors.green,
-      foregroundColor: Colors.white,
+      backgroundColor: background,
+      foregroundColor: foreground,
       disabledBackgroundColor: AppColors.border,
       disabledForegroundColor: AppColors.textSecondary,
       minimumSize: const Size.fromHeight(52),

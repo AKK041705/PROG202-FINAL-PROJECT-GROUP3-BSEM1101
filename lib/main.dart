@@ -1,3 +1,4 @@
+import 'services/trip_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -9,12 +10,12 @@ import 'core/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Supabase.initialize(
-    url: const String.fromEnvironment('SUPABASE_URL'),
-    anonKey: const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY'),
-  );
-
-  // Confirm that Supabase initialization completed.
+  const url = String.fromEnvironment('SUPABASE_URL');
+  const key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  if (url.isNotEmpty && key.isNotEmpty) {
+    await Supabase.initialize(url: url, anonKey: key);
+    TripSync.instance.start();
+  }
 
   runApp(const SaloneTransportHubApp());
 }
@@ -29,6 +30,7 @@ class SaloneTransportHubApp extends StatelessWidget {
       builder: (context, _) {
         return MaterialApp(
           title: 'Salone Transport Hub',
+          scaffoldMessengerKey: TripSync.instance.messages,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.build(),
           initialRoute: AppRoutes.splash,

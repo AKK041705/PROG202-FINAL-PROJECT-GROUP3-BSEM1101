@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
+import '../../widgets/driver_portrait.dart';
 import '../../core/app_routes.dart';
 import '../../core/date_format.dart';
 import '../../core/ui_helpers.dart';
@@ -56,7 +57,7 @@ class RequestDetailsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (request.status == RequestStatus.pending) ...[
+                  if (request.status == RequestStatus.pending && user.role == UserRole.passenger) ...[
                     AppCard(
                       child: Column(
                         children: [
@@ -77,6 +78,55 @@ class RequestDetailsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                   ],
+                  if (driver != null && user.role != UserRole.driver) ...[
+                    SectionTitle(user.role == UserRole.passenger ? 'Your pickup vehicle' : 'Assigned vehicle'),
+                    AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            DriverPortrait(driver, radius: 28),
+                            const SizedBox(width: 16),
+                            Expanded(child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(driver.vehicle ?? request.mode, style: const TextStyle(
+                                    fontSize: 19, fontWeight: FontWeight.w700)),
+                                const SizedBox(height: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surface,
+                                    border: Border.all(color: AppColors.textSecondary),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Semantics(label: 'Plate number',
+                                    child: Text(driver.plate ?? 'Plate unavailable', style: const TextStyle(
+                                        fontSize: 16, letterSpacing: 1.2, fontWeight: FontWeight.w800))),
+                                ),
+                              ],
+                            )),
+                          ]),
+                          const Divider(height: 24),
+                          InfoRow('Driver', driver.name),
+                          InfoRow('Phone', driver.phone),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: () => Navigator.pushNamed(
+                                context,
+                                AppRoutes.driverProfile,
+                                arguments: driver.username,
+                              ),
+                              icon: const Icon(Icons.person_search_outlined),
+                              label: const Text('View driver profile and reviews'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
                   AppCard(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16), child: TripStepper(status: request.status)),
                   const SizedBox(height: 12),
                   AppCard(
@@ -104,10 +154,13 @@ class RequestDetailsScreen extends StatelessWidget {
                         StatusChip.request(request.status),
                         const SizedBox(height: 12),
                         InfoRow('Transport', request.mode),
-                        InfoRow('People', '${request.people}'),
-                        InfoRow('Extra seats free', '${request.freeSeats}'),
+                        InfoRow('Passengers', '${request.people}'),
+                        if (request.freeSeats > 0)
+                          InfoRow('Extra seats reserved', '${request.freeSeats}'),
+                        const Divider(),
                         InfoRow('Estimated fare', request.fareText),
-                        InfoRow('Payment', CurrencyService.paymentText(request.payCurrency, request.payAmount)),
+                        if (request.payCurrency != 'NLe')
+                          InfoRow('Payment amount', CurrencyService.paymentText(request.payCurrency, request.payAmount)),
                         if (request.payAmount != null)
                           InfoRow('Payment status', request.paid ? 'Paid by ${request.payMethod} (demo)' : 'Not paid yet'),
                         InfoRow(
@@ -126,32 +179,6 @@ class RequestDetailsScreen extends StatelessWidget {
                         children: [
                           InfoRow('Name', passenger?.name ?? request.passenger),
                           InfoRow('Phone', passenger?.phone ?? '-'),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (driver != null && user.role != UserRole.driver) ...[
-                    const SectionTitle('Driver'),
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          InfoRow('Name', driver.name),
-                          InfoRow('Phone', driver.phone),
-                          InfoRow('Vehicle', driver.vehicle ?? '-'),
-                          InfoRow('Plate', driver.plate ?? '-'),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: () => Navigator.pushNamed(
-                                context,
-                                AppRoutes.driverProfile,
-                                arguments: driver.username,
-                              ),
-                              icon: const Icon(Icons.person_search_outlined),
-                              label: const Text('View driver profile and reviews'),
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -207,9 +234,6 @@ class RequestDetailsScreen extends StatelessWidget {
       }
       if (status == RequestStatus.pending || status == RequestStatus.confirmed) {
         return [
-          if (status == RequestStatus.pending)
-            const NoteBox(text: 'Waiting for a verified driver to accept your request.'),
-          if (status == RequestStatus.pending) const SizedBox(height: 12),
           _cancelButton(context, state, request),
         ];
       }

@@ -1,3 +1,5 @@
+import '../../services/auth_service.dart';
+import '../common/live_reports.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -13,6 +15,7 @@ class MyReportsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if(AuthService.enabled) return Scaffold(appBar: AppBar(title:const Text('My fare reports')),body:const LiveReports());
     final state = AppState.instance;
     return Scaffold(
       appBar: const AppTopBar(title: 'My fare reports'),
@@ -28,49 +31,98 @@ class MyReportsScreen extends StatelessWidget {
                 scroll: false,
                 child: reports.isEmpty
                     ? ListView(
-                        children: const [
-                          EmptyState(
-                            icon: Icons.flag_outlined,
-                            title: 'No reports yet',
-                            message: 'Reports you send about unusual fares will appear here.',
-                          ),
-                        ],
-                      )
+                  children: const [
+                    EmptyState(
+                      icon: Icons.flag_outlined,
+                      title: 'No reports yet',
+                      message: 'Reports you send about unusual fares will appear here.',
+                    ),
+                  ],
+                )
                     : ListView(
-                        children: [
-                          for (final r in reports)
-                            AppCard(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${r.id}  |  ${r.mode}',
-                                          style: const TextStyle(fontWeight: FontWeight.w700),
-                                        ),
-                                      ),
-                                      StatusChip.report(r.status),
-                                    ],
+                  children: [
+                    for (final r in reports)
+                      AppCard(
+                        onTap: () => openPassengerReport(context, r.id),
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${r.id}  |  ${r.mode}',
+                                    style: const TextStyle(fontWeight: FontWeight.w700),
                                   ),
-                                  const SizedBox(height: 8),
-                                  InfoRow('Route', r.route),
-                                  InfoRow('You paid', 'NLe ${r.reported.toStringAsFixed(1)}'),
-                                  InfoRow('System fare', r.systemFare),
-                                  InfoRow('Description', r.note),
-                                  if (r.response.isNotEmpty) ...[
-                                    const SizedBox(height: 6),
-                                    NoteBox(text: 'Administrator: ${r.response}', icon: Icons.reply),
-                                  ],
-                                ],
-                              ),
+                                ),
+                                StatusChip.report(r.status),
+                              ],
                             ),
-                        ],
+                            const SizedBox(height: 8),
+                            InfoRow('Route', r.route),
+                            const Align(
+                              alignment: Alignment.centerRight,
+                              child: Text('View report  ›'),
+                            ),
+                          ],
+                        ),
                       ),
+                  ],
+                ),
               ),
             );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+void openPassengerReport(BuildContext context, String id) {
+  Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => PassengerReportDetails(reportId: id),
+  ));
+}
+
+class PassengerReportDetails extends StatelessWidget {
+  const PassengerReportDetails({super.key, required this.reportId});
+  final String reportId;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppState.instance;
+    return Scaffold(
+      appBar: AppTopBar(title: reportId),
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: state,
+          builder: (context, _) {
+            final report = state.reportById(reportId);
+            if (report == null || report.passenger != state.currentUser?.username) {
+              return const EmptyState(icon: Icons.flag_outlined,
+                  title: 'Report unavailable', message: 'Return to My fare reports.');
+            }
+            return ResponsiveBody(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppCard(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    StatusChip.report(report.status),
+                    const SizedBox(height: 12),
+                    InfoRow('Route', report.route),
+                    InfoRow('Transport', report.mode),
+                    InfoRow('You paid', 'NLe ${report.reported.toStringAsFixed(1)}'),
+                    InfoRow('System fare', report.systemFare),
+                    InfoRow('Description', report.note),
+                  ],
+                )),
+                const SectionTitle('Administrator response'),
+                NoteBox(icon: Icons.reply, text: report.response.trim().isEmpty
+                    ? 'No message from the administrator yet.' : report.response),
+              ],
+            ));
           },
         ),
       ),
