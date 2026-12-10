@@ -26,7 +26,7 @@ class TripSync extends WidgetsBindingObserver {
 
   void start() {
     WidgetsBinding.instance.addObserver(this);
-    _timer ??= Timer.periodic(const Duration(seconds: 10), (_) => refresh());
+    _timer ??= Timer.periodic(const Duration(seconds: 6), (_) => refresh());
     refresh();
   }
 
@@ -60,6 +60,7 @@ class TripSync extends WidgetsBindingObserver {
   Future<void> refresh() async {
     if (!_foreground || _busy || !AuthService.enabled) return;
     _busy = true;
+    final failed=<String>[];
     try {
       final user = AppState.instance.currentUser;
       final uid = Session.auth.client.auth.currentUser?.id;
@@ -71,29 +72,34 @@ class TripSync extends WidgetsBindingObserver {
           UserRole.administrator => ['overview','audit','reports','inbox'],
         };
         final data = await Future.wait(names.map((name) async {
+          try {
           if (name=='verification') return await Session.auth.client.from('drivers').select('is_verified').eq('profile_id',uid);
           if (name=='overview') return [Map<String,dynamic>.from(await Session.auth.client.rpc('admin_overview') as Map)];
-          if (name=='audit') return await Session.auth.client.from('audit_logs').select('created_at,action,table_name,record_id').order('log_id',ascending:false).limit(20);
+          if (name=='audit') return await Session.auth.client.from('audit_logs').select('log_id,created_at,action,table_name,record_id,actor_id,details,actor:profiles!audit_logs_actor_id_fkey(full_name)').order('log_id',ascending:false).limit(20);
           final result = switch(name) {
             'inbox'=>await Session.auth.client.rpc('trip_inbox'),
             'reports'=>await Session.auth.client.rpc('live_reports'),
             _=>await Session.auth.client.rpc('trip_board',params:{'board':name}),
           };
           return List<Map<String,dynamic>>.from(result as List);
+          } catch (_) {
+            failed.add(name);
+            return boards[name] ?? <Map<String,dynamic>>[];
+          }
         }));
         if (uid != Session.auth.client.auth.currentUser?.id || user != AppState.instance.currentUser) return;
         boards = Map.fromIterables(names, data);
         final verification = boards['verification'];
         if (verification != null && verification.isNotEmpty) user.verified = verification.first['is_verified'] == true;
         final fresh = data.last.where((n) => !_seen.contains(n['notification_id']) && n['is_read']==false);
-        if (!_firstInbox && fresh.isNotEmpty) {
+        if (!failed.contains('inbox') && !_firstInbox && fresh.isNotEmpty) {
           messages.currentState?.showSnackBar(SnackBar(content: Text(fresh.first['message'] as String)));
         }
         _seen.addAll(data.last.map((n)=>n['notification_id'] as int));
-        _firstInbox = false;
+        if(!failed.contains('inbox')) _firstInbox = false;
       }
       await fares();
-      error = null;
+      error = failed.isEmpty ? null : 'Could not refresh ${failed.join(', ')}. Tap to retry.';
     } catch (_) {
       error = 'Could not refresh live data. Check your connection and retry.';
     } finally {
