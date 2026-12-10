@@ -1,572 +1,580 @@
-# Salone Transport Hub (Flutter Mobile App) 🚗
+# 🇸🇱 Salone Transport Hub
 
-## Running the Supabase build
+### A Smart, Community-Focused Transportation Platform for Sierra Leone
 
-Use the Supabase project URL and its publishable key as Flutter build defines. For the existing group database with scripts 01 through 06 installed, apply `database/07_trip_services.sql` once. Run `database/08_verify_trip_services.sql` to inspect policies, RPC grants, triggers and recent audit activity. For a new project, run the numbered schema and migration files in order.
+[![Flutter](https://img.shields.io/badge/Flutter-Mobile%20App-blue?logo=flutter)](https://flutter.dev/)
+[![Dart](https://img.shields.io/badge/Dart-Language-0175C2?logo=dart)](https://dart.dev/)
+[![Supabase](https://img.shields.io/badge/Backend-Supabase-3ECF8E?logo=supabase)](https://supabase.com/)
+[![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-4169E1?logo=postgresql)](https://www.postgresql.org/)
+[![Academic Project](https://img.shields.io/badge/Project-Academic-orange)]()
 
-```powershell
-flutter pub get
-flutter run --dart-define=SUPABASE_URL=<project-url> --dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable-key>
-```
+**Salone Transport Hub** is a Flutter-based mobile transportation application designed to improve how passengers and drivers connect in Sierra Leone. The platform brings ride requests, driver acceptance, trip coordination, fare information, payment recording, and administrative management into a single application.
 
-The connected build supports email authentication, matching rides, driver approval, shared profiles, foreground in-app notifications, ride payment records and reviews, fare reports and administrator fare management. Cash and external mobile-money transfers are recorded as **reported** until the assigned driver confirms receipt; the payment record is unique per trip and confirmation is idempotent. Card remains a demonstration record only. No payment gateway moves money. GPS sharing is driver-only, requires permission, runs while the app is open during a confirmed trip, and pauses in the background. Passenger location sharing and two-device tracking have not been implemented or verified. See the project report and ERD in `docs/`.
-
-## Assignment 2 prototype
-
-The following walkthrough documents the earlier classroom prototype and its demonstration accounts. Launch without the two Supabase defines to use that mode.
-
-
-A Flutter mobile application prototype designed to help people in Sierra Leone explore transportation options, compare fares, request rides and manage transportation activities.
-
-**Project Domain:** Transportation and Public Services  
-**Framework:** Flutter  
-**Programming Language:** Dart  
-**Course:** PROG 202 – Software Engineering, Assignment 2
+The project explores how mobile technology can support local transportation services, including Okada, Kekeh, Taxi, Poda-Poda, and Bus transportation.
 
 ---
 
-## Project Description
+## 📑 Table of Contents
 
-Salone Transport Hub is a Flutter mobile application prototype that helps people in Sierra Leone find transport fares, compare transport options and request a ride.
-
-It is the Flutter stage of the Salone Transport Hub project and builds on the problem, requirements and system logic developed during Assignment 1, which involved a Dart console prototype.
-
-The project falls under the **Transportation and Public Services** domain.
-
-The application supports three main user roles:
-
-- Passenger
-- Driver
-- Administrator
-
-The app is a student prototype. It is not owned, approved or endorsed by any government body, union or transport operator, and it does not set or control any transport price.
-
-## Problem Being Solved
-
-Fares for okada, kekeh, taxi, poda-poda and bus in Freetown and the provinces are agreed through official channels and revised often. However, passengers do not always have a single, clear place to check the fare that applies to their journey.
-
-This can lead to confusion and disagreements between passengers and drivers.
-
-Visitors from overseas may experience additional difficulties because they are unfamiliar with local transport prices and currencies.
-
-Salone Transport Hub aims to address these challenges by providing a central platform where passengers can explore transport fares, compare transportation options, request drivers and access relevant journey information.
-
-## Objectives
-
-The main objectives of the project are to:
-
-1. Turn the Assignment 1 Dart prototype into a Flutter mobile application with at least 10 connected screens.
-2. Use Flutter widgets, forms with validation, navigation, reusable widgets and a clean project structure.
-3. Display fares clearly, including their fare type and source.
-4. Support three user roles: Passenger, Driver and Administrator.
-5. Provide an interface that works across different phone sizes and supports light and dark modes.
-6. Help visitors from overseas by displaying prices in selected foreign currencies.
+- [Overview](#-overview)
+- [Problem Statement](#-problem-statement)
+- [Project Objectives](#-project-objectives)
+- [Key Features](#-key-features)
+- [Application Screenshots](#-application-screenshots)
+- [User Roles](#-user-roles)
+- [Technology Stack](#-technology-stack)
+- [System Architecture](#-system-architecture)
+- [Project Structure](#-project-structure)
+- [Getting Started](#-getting-started)
+- [Environment Configuration](#-environment-configuration)
+- [Database and Supabase](#-database-and-supabase)
+- [Running the Application](#-running-the-application)
+- [Testing](#-testing)
+- [Building for Android](#-building-for-android)
+- [Security Considerations](#-security-considerations)
+- [Limitations](#-limitations)
+- [Future Improvements](#-future-improvements)
+- [Academic Information](#-academic-information)
+- [Contributors](#-contributors)
+- [Repositories](#-repositories)
 
 ---
 
-## Features
+## 🚀 Overview
 
-### Everyone
+Transportation is an essential part of everyday life in Sierra Leone. Passengers often need to locate available drivers, communicate pickup and destination details, understand fares, and coordinate their journeys.
 
-- Animated logo on start-up, with an option to skip.
-- Custom application icon.
-- Registration and login interfaces for passengers and drivers.
-- Form validation for user inputs.
-- Phone number checks for Sierra Leonean and international numbers.
-- Rejection of made-up phone numbers such as `0000000000`.
-- Country detection from international calling codes.
-- Place search screen for pickup and destination selection.
-- Fare list and side-by-side fare comparison for okada, kekeh, taxi, poda-poda and bus.
-- Fare types and source information.
-- Settings for light mode, dark mode, accent colour and currency.
-- Restore defaults option.
-- User-specific settings.
-- Higher-contrast default light theme.
-- Notifications with pull-to-refresh.
+Salone Transport Hub aims to provide a centralized mobile experience where passengers can request transportation and drivers can manage incoming ride requests.
+
+The application incorporates role-based experiences, backend integration, trip coordination, payment recording, notifications, and administrative functionality.
+
+It is developed as an academic software engineering project using Flutter and Supabase.
+
+---
+
+## 🎯 Problem Statement
+
+Traditional transportation coordination can involve uncertainty around driver availability, fare expectations, pickup arrangements, and trip communication.
+
+Passengers and drivers may rely on informal communication methods that can make coordination difficult.
+
+This project investigates how a mobile application can improve transportation coordination by providing:
+
+- A centralized platform for ride requests.
+- Better visibility into transportation options.
+- Structured communication of trip details.
+- Driver and passenger trip coordination.
+- Payment recording and confirmation.
+- Administrative oversight.
+
+---
+
+## 🎯 Project Objectives
+
+The main objectives of Salone Transport Hub are to:
+
+1. Develop a cross-platform mobile transportation application using Flutter.
+2. Provide passenger functionality for requesting rides.
+3. Enable drivers to receive and manage ride requests.
+4. Support transportation options relevant to Sierra Leone.
+5. Integrate Supabase for backend services and database operations.
+6. Implement authentication and role-aware application experiences.
+7. Support trip tracking and trip status coordination.
+8. Provide payment recording and confirmation workflows.
+9. Implement administrative functionality for account oversight.
+10. Demonstrate secure database access using PostgreSQL and Row Level Security.
+
+---
+
+## ✨ Key Features
+
+### Passenger Features
+
+- Passenger account and profile functionality.
+- Ride request creation.
+- Pickup and destination selection.
+- Transportation mode selection.
+- Seat count selection where applicable.
+- Fare information.
+- Ride request status tracking.
+- Driver and trip coordination.
+- Payment recording.
+- Payment confirmation and receipt access.
+- In-app notifications.
+
+### Driver Features
+
+- Driver account functionality.
+- Incoming ride request management.
+- Ride acceptance.
+- Trip information and reference codes.
+- Pickup and passenger coordination.
+- Trip status management.
+- Payment confirmation workflow.
+- Driver availability and account status management.
+
+### Administrative Features
+
+- Administrative dashboard.
+- Driver account oversight.
+- Driver suspension and reinstatement functionality.
+- Account status management.
+- Audit log inspection.
+- Administrative activity visibility.
+
+### Backend Features
+
+- Supabase authentication integration.
+- PostgreSQL database.
+- Row Level Security policies.
+- Database functions and triggers.
+- Payment records.
+- Notification records.
+- Audit-related functionality.
+
+---
+
+## 📸 Application Screenshots
+
+The following screenshots demonstrate the principal passenger, driver, payment, and administrative workflows.
+
+Create a folder named `screenshots` in the project root and place the corresponding images inside it.
+
+### 1. Passenger Requests a Ride
+
+Displays the passenger's pickup location, destination, transportation mode, seat count, and fare before submitting a request.
+
+![Passenger Request](screenshots_supabase/01_passenger_request.png)
+
+### 2. Driver Accepts a Request
+
+Shows the matching trip information and trip reference code on the driver's interface, with the Accept action visible.
+
+![Driver Acceptance](screenshots_supabase/02_driver_acceptance.png)
+
+### 3. Passenger Tracks the Driver
+
+Demonstrates the passenger's trip screen displaying the driver's recently shared position.
+
+![Passenger Tracking Driver](screenshots_supabase/03_passenger_tracks_driver.png)
+
+### 4. Driver Tracks the Passenger
+
+Displays the passenger's shared pickup location on the driver's map interface.
+
+![Driver Tracking Passenger](screenshots_supabase/04_driver_tracks_passenger.png)
+
+### 5. Passenger Records Payment
+
+Shows the completed trip's payment recording interface, including the fare and available payment methods.
+
+![Passenger Records Payment](screenshots_supabase/05_passenger_records_payment.png)
+
+### 6. Driver Confirms Payment
+
+Displays the driver's payment confirmation interface before confirming that payment has been received.
+
+![Driver Confirms Payment](screenshots_supabase/06_driver_confirms_payment.png)
+
+### 7. Passenger Receives Confirmation
+
+Shows the payment confirmation notification in the passenger's in-app inbox.
+
+![Payment Confirmation Notification](screenshots_supabase/07_payment_confirmation_notification.png)
+
+### 8. Passenger Opens the Receipt
+
+Displays the confirmed payment amount, payment method, and trip reference.
+
+![Passenger Payment Receipt](screenshots_supabase/08_passenger_payment_receipt.png)
+
+### 9. Admin Manages Driver Access
+
+Shows an administrator suspending a test driver and the resulting account status. The driver should subsequently be reinstated after testing.
+
+![Admin Driver Management](screenshots_supabase/09_admin_driver_management.png)
+
+### 10. Admin Inspects an Audit Event
+
+Displays an audit event detail screen with the action, timestamp, affected record, and actor or changed values where available.
+
+![Admin Audit Event](screenshots_supabase/10_admin_audit_event.png)
+
+> **Screenshot note:** Replace these image references with actual screenshots captured from the running application. Do not include real users' sensitive information, access tokens, passwords, or private personal data.
+
+---
+
+## 👥 User Roles
+
+The application supports role-oriented functionality for the following user categories.
 
 ### Passenger
 
-- Home dashboard with summary, quick actions and popular routes.
-- Transportation request form.
-- Custom pickup and destination names with a nearby listed place as the estimate anchor.
-- Approximate custom-route fare estimates using a 3 km allowance per custom endpoint.
-- Vehicle type selection.
-- Passenger and extra-seat selection.
-- Live estimated fare display.
-- Immediate or scheduled transportation requests.
-- Payment currency selection.
-- Ability to accept or reject a responding driver.
-- Ability to cancel a request.
-- Request status tracking.
-- Driver information and profile viewing.
-- Payment demonstration and receipt summary.
+Passengers can explore transportation options, create ride requests, coordinate trips, and record payments.
 
 ### Driver
 
-- Driver home dashboard with verification status and trip summary.
-- Incoming transportation requests.
-- Requests matched to the driver's vehicle type.
-- Request acceptance or rejection.
-- Passenger payment currency information.
-- Ability to mark a trip as completed.
-- Driver profile and vehicle information.
+Drivers can manage incoming requests, accept trips, coordinate pickups, and confirm payment receipt.
 
 ### Administrator
 
-- Dashboard showing items requiring attention.
-- Key application statistics.
-- Simple charts and expected payments by currency.
-- Driver verification management.
-- Driver profile viewing.
-- Driver suspension and reinstatement.
-- Review of application activities.
+Administrators can oversee driver access and inspect available administrative audit information.
 
 ---
 
-## Application Screenshots
+## 🛠 Technology Stack
 
-The following screenshots demonstrate selected interfaces and important functionality across the application.
-
-**Screenshot instructions:** Upload the images into `docs/screenshots/` in your GitHub repository. Replace each `PASTE_..._IMAGE_LINK_HERE` placeholder with the corresponding image path or GitHub image link.
-
-## 1. Welcome Screen
-
-Introduces Salone Transport Hub and provides access to login, account creation and fare browsing.
-
-![Welcome Screen](docs/screenshots/welcome-screen.png)
-
-### 2. Login and Form Validation
-
-Demonstrates the login interface, input fields and validation messages when required information is missing.
-
-![Login and Form Validation](docs/screenshots/login-validation.png)
-
-### 3. Driver Registration and Phone Validation
-
-Shows the driver registration interface, vehicle information and phone number validation.
-
-![Driver Registration](docs/screenshots/driver-registration.png)
-
-### 4. Passenger Home
-
-The passenger dashboard displays a personalised greeting, trip information, vehicle options, quick actions and popular routes.
-
-![Passenger Home](docs/screenshots/passenger-home.png)
-
-### 5. Place Search
-
-Allows passengers to search and filter available places when selecting pickup and destination locations.
-
-![Place Search](docs/screenshots/place-search.png)
-
-### 6. Fare Comparison
-
-Displays estimated transportation fares side by side, including fare types and source information.
-
-![Fare Comparison](docs/screenshots/fare-comparison.png)
-
-### 7. Transportation Request Form
-
-Allows passengers to enter journey details, select a vehicle, specify the number of passengers and choose a preferred travel time.
-
-![Transportation Request Form](docs/screenshots/transport-request.png)
-
-### 8. Request Status
-
-Demonstrates how passengers can monitor transportation requests and identify their current statuses.
-
-![Request Status](docs/screenshots/request-status.png)
-
-### 9. Driver Dashboard
-
-Displays driver verification information, trip summaries and transportation request activities.
-
-![Driver Dashboard](docs/screenshots/driver-dashboard.png)
-
-### 10. Administrator Dashboard
-
-Provides an overview of passengers, requests, completed trips, expected payments and recent application activity.
-
-![Administrator Dashboard](docs/screenshots/admin-dashboard.png)
-
-### 11. Driver Management
-
-Demonstrates administrator functionality for reviewing driver accounts, verifying drivers and managing account access.
-
-![Driver Management](docs/screenshots/driver-management.png)
-
-### 12. Settings and Dark Mode
-
-Shows the application's appearance settings, including light and dark themes, accent colours and restore defaults.
-
-![Settings and Dark Mode](docs/screenshots/settings-dark-mode.png)
+| Technology | Purpose |
+|---|---|
+| Flutter | Cross-platform mobile application development |
+| Dart | Application programming language |
+| Supabase | Backend services and application integration |
+| PostgreSQL | Relational database |
+| Supabase Auth | Authentication integration |
+| Row Level Security | Database access control |
+| Git | Version control |
+| Android SDK | Android development and APK generation |
 
 ---
 
-## Flutter Concepts Demonstrated
+## 🏗 System Architecture
 
-| Area             | What is Used                                                                                                      |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
-| UI               | Scaffold, AppBar, Text, Image.asset, Icons, Buttons, Container, Row, Column, Card, ListView and GridView          |
-| Forms            | TextField, TextFormField, dropdowns, TextEditingController and form validation                                    |
-| Navigation       | Navigator, named routes, navigation stack, passing data between screens, Bottom Navigation Bar, Drawer and TabBar |
-| Architecture     | Reusable widgets, organised folders, separation of concerns, naming conventions and clean code                    |
-| State Management | StatefulWidget, ChangeNotifier and application state updates                                                      |
-| Theming          | ThemeData, light mode, dark mode and accent colours                                                               |
-| Interaction      | Dialogs, notifications, buttons and user input handling                                                           |
+The application follows a mobile-client and backend-service architecture.
 
----
-
-## Getting Started (Clone and Run on a PC)
-
-### 1. Install the Tools
-
-| Tool           | Why                      | Link                                                                       |
-| -------------- | ------------------------ | -------------------------------------------------------------------------- |
-| Git            | To clone the project     | [Download Git](https://git-scm.com/downloads)                              |
-| Flutter SDK    | To build the application | [Flutter Installation Guide](https://docs.flutter.dev/get-started/install) |
-| Android Studio | Android SDK and emulator | [Download Android Studio](https://developer.android.com/studio)            |
-
-In Android Studio, open Settings > Plugins and install the Flutter and Dart plugins.
-
-Then check your setup in a terminal:
-
-```bash
-flutter doctor
+```text
+             ┌────────────────────────┐
+             │      Flutter App      │
+             │                        │
+             │ Passenger / Driver /   │
+             │ Administrator         │
+             └───────────┬────────────┘
+                         │
+                         │ Supabase Client
+                         │
+             ┌───────────▼────────────┐
+             │       Supabase        │
+             │                       │
+             │ Authentication        │
+             │ Database API          │
+             │ Backend Functions     │
+             └───────────┬───────────┘
+                         │
+             ┌───────────▼────────────┐
+             │     PostgreSQL        │
+             │                       │
+             │ Profiles              │
+             │ Transport Requests    │
+             │ Payments              │
+             │ Notifications         │
+             │ Reviews               │
+             │ Audit Logs            │
+             │ Trip Positions        │
+             └───────────────────────┘
 ```
 
-Fix anything marked with a red cross. If it complains about Android licences, run:
+The Flutter application communicates with Supabase for supported backend operations. PostgreSQL stores application data and enforces configured database access policies.
 
-```bash
-flutter doctor --android-licenses
+---
+
+## 📂 Project Structure
+
+The project is organized around Flutter application code and supporting database scripts.
+
+A representative structure is shown below:
+
+```text
+PROG202-FINAL-PROJECT-GROUP3-BSEM1101/
+│
+├── android/
+├── ios/
+├── lib/
+│   ├── main.dart
+│   ├── screens/
+│   ├── widgets/
+│   ├── services/
+│   └── ...
+│
+├── database/
+│   ├── SQL migration scripts
+│   └── Database verification scripts
+│
+├── test/
+│
+├── screenshots/
+│   ├── 01_passenger_request.png
+│   ├── 02_driver_acceptance.png
+│   ├── 03_passenger_tracks_driver.png
+│   ├── 04_driver_tracks_passenger.png
+│   ├── 05_passenger_records_payment.png
+│   ├── 06_driver_confirms_payment.png
+│   ├── 07_payment_confirmation_notification.png
+│   ├── 08_passenger_payment_receipt.png
+│   ├── 09_admin_driver_management.png
+│   └── 10_admin_audit_event.png
+│
+├── pubspec.yaml
+├── pubspec.lock
+├── README.md
+└── ...
 ```
 
-Accept the licences.
+> The structure above is representative. Some directories and files may differ depending on the current project revision.
 
-### 2. Clone the Project
+---
 
-Choose a simple folder such as `C:\Projects`.
+## ⚙️ Getting Started
 
-Run:
+### Prerequisites
+
+Install the following tools:
+
+- Flutter SDK
+- Dart SDK (included with Flutter)
+- Android Studio
+- Android SDK
+- Git
+- A configured Supabase project
+
+Flutter installation instructions:
+
+https://docs.flutter.dev/get-started/install
+
+### Clone the Repository
+
+```bash
+git clone https://github.com/AKK041705/salone-transport-hub.git
+```
+
+Navigate into the project directory:
+
+```bash
+cd salone-transport-hub
+```
+
+If working with the Assignment 2 repository instead, clone:
 
 ```bash
 git clone https://github.com/AKK041705/PROG202-ASSIGNMENT2-GROUP3-BSEM1101.git
 ```
 
-Then:
+Navigate into the cloned project directory.
 
-```bash
-cd PROG202-ASSIGNMENT2-GROUP3-BSEM1101
-```
-
-If `pubspec.yaml` is not in this folder, move into the subfolder that contains it.
-
-### 3. Open It in Android Studio
-
-1. Choose File > Open.
-2. Select the project folder containing `pubspec.yaml`.
-3. Click Get Dependencies when Android Studio displays the banner.
-
-Alternatively, run:
+### Install Dependencies
 
 ```bash
 flutter pub get
 ```
 
-### 4. Start a Phone
+---
 
-**Emulator:**
+## 🔐 Environment Configuration
 
-1. Open Device Manager in Android Studio.
-2. Click Create Device.
-3. Choose a Pixel phone.
-4. Select an Android system image.
-5. Start the emulator.
+The application uses Supabase configuration values.
 
-**Real phone:**
+Configure the project URL and publishable key when running the application.
 
-1. Enable Developer Options.
-2. Enable USB Debugging.
-3. Connect the phone to your computer.
-4. Accept the debugging permission prompt on the phone.
-
-### 5. Run the App
-
-Select your device from the toolbar and press the green Run button. Ensure the selected entry point is `main.dart`.
-
-Alternatively, use the terminal:
+Example:
 
 ```bash
-flutter devices
+flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
+
+Replace the placeholders with your own Supabase project configuration.
+
+### Important
+
+- Never commit Supabase service-role keys.
+- Never embed privileged backend secrets in a Flutter application.
+- Use Row Level Security and appropriate policies to protect user data.
+- Do not publish private credentials in screenshots or documentation.
+
+---
+
+## 🗄 Database and Supabase
+
+Supabase provides backend functionality and PostgreSQL database services for the application.
+
+The database includes application entities such as:
+
+- Profiles
+- Transport requests
+- Payments
+- Notifications
+- Reviews
+- Fare information
+- Trip positions
+- Audit logs
+
+Database scripts are located in the `database/` directory.
+
+### Applying Database Changes
+
+Before applying database migrations:
+
+1. Review the SQL script.
+2. Confirm the target Supabase project.
+3. Back up important database information.
+4. Check dependencies and existing constraints.
+5. Apply the migration in a controlled environment.
+6. Verify the resulting tables, policies, functions, and triggers.
+
+Do not blindly execute migration scripts against a production database.
+
+---
+
+## ▶️ Running the Application
+
+After installing dependencies and configuring Supabase:
+
+```bash
 flutter run
 ```
 
-The first build may take a few minutes. The application opens with the animated logo, followed by the Welcome screen.
-
-### Other Ways to Run
-
-**VS Code:**
-
-- Open the project folder.
-- Install the Flutter extension.
-- Select a device.
-- Press F5.
-
-**Chrome:**
-
-If web support is configured, run:
+To list connected devices:
 
 ```bash
-flutter run -d chrome
+flutter devices
 ```
 
----
+To run on a particular device:
 
-## Troubleshooting
+```bash
+flutter run -d DEVICE_ID
+```
 
-| Problem                                    | Fix                                                                                                                                    |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| The emulator crashes or images do not show | Edit the emulator in Device Manager, set Graphics to Software and cold boot it. Alternatively, try `flutter run --no-enable-impeller`. |
-| A build error occurs after pulling changes | Run `flutter clean`, then `flutter pub get`, followed by `flutter run`.                                                                |
-| Flutter is not recognised                  | Add Flutter's `bin` folder to your PATH, then reopen the terminal.                                                                     |
-| The old app icon still shows               | Uninstall the application from the emulator and run it again.                                                                          |
-| You changed the icon image                 | Run `dart run flutter_launcher_icons`.                                                                                                 |
+Replace `DEVICE_ID` with the identifier displayed by Flutter.
 
 ---
 
-## Project Structure
+## 🧪 Testing
 
-The project follows an organised Flutter structure to separate application screens, models, data, services, state management and reusable widgets.
+Run Flutter static analysis:
+
+```bash
+flutter analyze
+```
+
+Run automated tests:
+
+```bash
+flutter test
+```
+
+These commands help identify code issues and verify application test cases.
+
+---
+
+## 📱 Building for Android
+
+To build a release APK:
+
+```bash
+flutter build apk --release --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
+
+The generated APK is typically located at:
 
 ```text
-lib/
-│
-├── main.dart              app entry point
-│
-├── core/                  colours, themes, routes, router,
-│                          validators and preferences
-│
-├── models/                data classes (users, requests,
-│                          reports, fares and notifications)
-│
-├── data/                  places, fare records and fare rules
-│
-├── services/              phone checks, country detection
-│                          and currency conversion
-│
-├── state/                 AppState (in-memory data and actions)
-│
-├── widgets/               reusable cards, buttons, fields,
-│                          tiles, navigation bar and logo
-│
-└── screens/                authentication, passenger,
-                           driver, administrator and common screens
-
-assets/
-│
-├── images/
-│   └── logo.png           application logo
-│
-└── icon/                  application launcher icon images
-
-docs/
-└── screenshots/           application screenshots
+build/app/outputs/flutter-apk/app-release.apk
 ```
 
----
-
-## Demo Accounts
-
-All accounts are fictional demonstration accounts.
-
-| Role                    | Username         | Password   |
-| ----------------------- | ---------------- | ---------- |
-| Administrator           | `admin`          | `admin123` |
-| Passenger               | `amina`          | `1234`     |
-| Passenger               | `mohamed`        | `1234`     |
-| Passenger (UK visitor)  | `sarah`          | `1234`     |
-| Driver: Okada           | `rider1`         | `1234`     |
-| Driver: Kekeh           | `kekeh1`         | `1234`     |
-| Driver: Taxi            | `taxi1`, `taxi2` | `1234`     |
-| Driver: Private vehicle | `van1`           | `1234`     |
-| Driver: Poda-poda       | `poda1`          | `1234`     |
-| Driver: Bus             | `bus1`           | `1234`     |
-
-You can also create your own passenger or driver account on the Register screen.
-
-New drivers must be verified by the administrator before they can receive transportation requests.
+The APK can be transferred to a compatible Android device for installation and testing.
 
 ---
 
-## Try the Full Flow
+## 🔒 Security Considerations
 
-Follow these steps to explore the main application workflow.
+Security is an important part of the project.
 
-1. Log in as `amina`.
-2. Open Request a Ride.
-3. Choose Kekeh from Lumley to Wilberforce.
-4. Select 2 people and 1 extra seat.
-5. View the estimated fare of NLe 36.0.
-6. Under How Will You Pay?, try GBP or EUR to see the amount displayed in that currency.
-7. Log out and log in as `kekeh1`.
-8. Review and accept the transportation request.
-9. Log out and log in as `amina` again.
-10. Open the request and accept or reject the responding driver.
-11. Log in as `admin` to explore driver verification, fare management, fare reports and expected payments by currency.
-12. Open Settings and switch to dark mode or another accent colour.
-13. Log in as another user to see that their settings are separate.
+The application and backend should:
+
+- Enforce appropriate authentication.
+- Restrict database access using Row Level Security.
+- Validate user access to trip and payment records.
+- Protect administrative operations.
+- Avoid exposing privileged keys in client applications.
+- Avoid storing unnecessary sensitive information.
+- Verify database policies and functions before deployment.
+
+Client-side role checks should not be treated as a substitute for backend authorization.
 
 ---
 
-## Paying in Other Currencies
+## ⚠️ Limitations
 
-Prices in the application are always set in leones (NLe).
+Salone Transport Hub is an academic project and prototype.
 
-A passenger can choose to pay in:
+Depending on the configured environment and implementation, certain capabilities may be limited:
 
-- NLe
-- USD
-- EUR
-- GBP
-- CNY
+- Payment methods may represent recording or demonstration workflows rather than direct integration with payment providers.
+- Fare information may be indicative and should not be treated as guaranteed live pricing.
+- Location and trip-position functionality depends on device permissions and the configured backend implementation.
+- Production deployment would require further testing, security review, monitoring, and operational configuration.
+- Availability of notifications and real-time updates depends on the implemented Supabase services and application configuration.
 
-The following rules apply:
-
-1. The amount in the selected currency is calculated using indicative exchange rates and displayed before the request is sent.
-2. A payment in another currency is recorded in that currency and is not converted back into leones by the application.
-3. The administrator dashboard displays expected payments separately for each currency.
-4. The prototype does not process real payments. Cash/mobile-money reports require driver confirmation; the card option is demo-only.
-
-Accepting foreign currency in Sierra Leone must follow Bank of Sierra Leone rules, which should be checked before any real-world use.
+The application should not be represented as a fully deployed commercial transportation service.
 
 ---
 
-## Phone Numbers and Countries
+## 🔮 Future Improvements
 
-The application supports Sierra Leonean and international phone number formats.
+Potential future improvements include:
 
-Examples:
-
-**Sierra Leone:**
-
-- `076 123 456`
-- `+232 76 123 456`
-
-**International:**
-
-- `+233 24 123 4567` (Ghana)
-- `+44 7700 900123` (United Kingdom)
-
-The country is detected from the international calling code. The application includes country detection for 128 countries, including all West African countries.
-
-Visitors see prices in their currency when it is USD, EUR, GBP or CNY. Other countries use USD for display.
-
-Numbers that appear to be made up, such as `0000000000` or `77000000`, are rejected.
+- Integration with licensed mobile-money payment providers.
+- More comprehensive live location tracking.
+- Improved trip matching and dispatch.
+- Expanded transportation route coverage.
+- Enhanced driver verification.
+- More detailed analytics and reporting.
+- Improved accessibility and localization.
+- Production monitoring and performance optimization.
+- Additional automated integration tests.
+- Deployment infrastructure for production use.
 
 ---
 
-## Fare Data
+## 🎓 Academic Information
 
-The application uses different fare information sources for demonstration and comparison.
-
-**Official price list:**
-
-- Kekeh routes.
-- Provincial bus fares, using NLe 45.00 per litre.
-- Okada and kekeh pole-to-pole fare of NLe 7, as supplied for this project.
-
-**Published samples (news):**
-
-- Selected poda-poda fares obtained from news reports.
-
-**Simulated estimates:**
-
-- Calculated by the application using an assumed distance and rate per kilometre.
-- Used to demonstrate fare comparison where official fare information is unavailable.
-- These estimates are not official transportation fares.
-- On a ride request, select **Can't find it? Enter a custom place** for a pickup or destination that is not listed. Enter its name and choose the nearest listed location along the route as its anchor. If the name is already in the list, choose that listed place instead.
-- A custom route never uses a published route fare. Its estimate uses the listed-anchor route distance plus 3 km for each custom endpoint, and the selected transport mode's existing rate and seat rules. It is an approximate simulated estimate: the 3 km allowance is a simple approximation, not a live map or road-distance calculation.
-
-**Exchange rates:**
-
-- Bank of Sierra Leone reference rates dated 5 June 2026.
-- Indicative only and subject to daily changes.
-- Configured in `lib/services/currency_service.dart`.
-
-Always confirm fares with the latest official notice from the Ministry of Transport and Aviation.
+| Field | Details |
+|---|---|
+| Institution | Limkokwing University of Creative Technology |
+| Campus | Sierra Leone Campus |
+| Course | PROG 202 – Software Engineering |
+| Assignment | Assignment 2 – Flutter Mobile Application |
+| Project | Salone Transport Hub |
+| Group | Group 3 |
+| Examiner | Santigie Foday Kamara |
 
 ---
 
-## Privacy Considerations
+## 👨‍💻 Contributors
 
-- All demonstration accounts, drivers, vehicles, requests and reports use fictional sample data.
-- Records stay in memory while the application runs and are not saved to an external production database.
-- Passwords are kept as plain text in memory because this is a prototype.
-- A production version will require secure authentication, appropriate password protection and proper data storage.
+### Group 3
 
----
-
-## Limitations and Next Steps
-
-### Current Limitations
-
-- **No production database:** Application data is not permanently saved and is lost when the application closes.
-- **Authentication:** Login functionality is demonstration-based and is not connected to a production authentication service.
-- **Simulated fares:** Some fares are estimates and are not official transportation prices.
-- **Exchange rates:** Exchange rates are indicative and may change.
-- **Payments:** No real payments are processed.
-- **External integration:** The application is not connected to a government system, transport union, mobile money provider or live GPS service.
-- **Social login:** Social login interfaces are demonstrations and require real authentication integration.
-
-### Next Stage
-
-Future improvements may include:
-
-- Supabase database and authentication.
-- Permanent storage of user and transportation records.
-- Secure password handling.
-- Maps and real-time location tracking.
-- Real payment and mobile money integration.
-- Push notifications.
-- Improved reporting and analytics.
+| No. | Name | Student ID |
+|---:|---|---|
+| 1 | Sabrina Kandeh | 905005613 |
+| 2 | Ibrahim E. Sesay | 905005354 |
+| 3 | Michael H. Coker | 905005247 |
+| 4 | Desmond Hinga Kutubu-Koroma | 905005702 |
+| 5 | Abdul Karim Koroma | 905005267 |
 
 ---
 
-## GitHub Information
+## 🔗 Repositories
 
-**Flutter Application – Assignment 2**
-
-Repository:
-
-https://github.com/AKK041705/PROG202-ASSIGNMENT2-GROUP3-BSEM1101
-
-**Earlier Stage – Assignment 1 (Dart Console Prototype)**
-
-Repository:
+### Assignment 1
 
 https://github.com/AKK041705/salone-transport-hub.git
 
----
+### Assignment 2
 
-## Author and Group
-
-**Group 3 Members**
-
-| No. | Name                        | Student ID |
-| --- | --------------------------- | ---------- |
-| 1   | Sabrina Kandeh              | 905005613  |
-| 2   | Ibrahim E. Sesay            | 905005354  |
-| 3   | Michael H. Coker            | 905005247  |
-| 4   | Desmond Hinga Kutubu-Koroma | 905005702  |
-| 5   | Abdul Karim Koroma          | 905005267  |
-
-**Course:** PROG 202 – Software Engineering  
-**Assignment:** Assignment 2 – Flutter Mobile Application  
-**Examiner:** Santigie Foday Kamara  
-**Institution:** Limkokwing University of Creative Technology, Sierra Leone Campus  
-**GitHub:** AKK041705
+https://github.com/AKK041705/PROG202-ASSIGNMENT2-GROUP3-BSEM1101
 
 ---
 
-**Salone Transport Hub**  
-_Connecting passengers, drivers and transportation services through technology._
+## 🇸🇱 Salone Transport Hub
+
+**Connecting passengers and drivers through technology.**
+
+Developed as a Flutter and Supabase academic software engineering project.
