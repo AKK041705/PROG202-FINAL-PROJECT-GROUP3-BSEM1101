@@ -138,7 +138,7 @@ class _LiveDriversState extends State<_LiveDrivers> {
   Future<List<Map<String, dynamic>>> _fetch() async {
     return await Session.auth.client.from('drivers').select(
       'profile_id, driver_type, plate_number, vehicle_description, is_verified, '
-          'profile:profiles!drivers_profile_id_fkey(full_name, is_suspended)',
+          'profile:profiles!drivers_profile_id_fkey(full_name, is_suspended, suspend_reason)',
     ).order('created_at', ascending: false);
   }
 
@@ -220,6 +220,24 @@ class _LiveDriversState extends State<_LiveDrivers> {
     );
   }
 
+  Future<void> _access(String id,bool suspended) async {
+    var reason='';
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(suspended?'Reinstate driver?':'Suspend driver?'),
+      content:suspended?const Text('Restore access with their existing verification status.'):
+        TextField(maxLength:300,onChanged:(v)=>reason=v.trim(),decoration:const InputDecoration(labelText:'Reason (required)')),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+        TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(suspended?'Reinstate':'Suspend'))]));
+    if(ok!=true || !mounted || _approving.contains(id))return;
+    if(!suspended && reason.length<3){showMessage(context,'Enter a reason of at least 3 characters.',error:true);return;}
+    setState(()=>_approving.add(id));
+    try{
+      await Session.auth.client.rpc('set_driver_access',params:{'driver':id,'suspend':!suspended,'reason':reason});
+      if(mounted)await _reloadDrivers();
+    }catch(_){if(mounted)showMessage(context,'Could not update driver access. Refresh and retry.',error:true);}
+    finally{if(mounted)setState(()=>_approving.remove(id));}
+  }
+
   Widget _applicationCard(Map<String, dynamic> driver) {
     final id = driver['profile_id'] as String;
     final profile = driver['profile'] as Map<String, dynamic>?;
@@ -231,7 +249,9 @@ class _LiveDriversState extends State<_LiveDrivers> {
         InfoRow('Type', driver['driver_type'] as String),
         InfoRow('Vehicle', driver['vehicle_description'] as String),
         InfoRow('Plate', driver['plate_number'] as String),
-        if (suspended) const Text('Suspended'),
+        if (suspended) Text("Suspended · ${profile?['suspend_reason']??''}"),
+        if(profile!=null) TextButton.icon(onPressed:_approving.contains(id)?null:()=>_access(id,suspended),
+          icon:Icon(suspended?Icons.lock_open:Icons.block),label:Text(suspended?'Reinstate driver':'Suspend driver')),
         if (profile != null && !suspended && driver['is_verified'] == false)
           PrimaryButton(label: _approving.contains(id) ? 'Verifying…' : 'Verify driver',
               onPressed: _approving.contains(id) ? null : () => _approve(id)),
